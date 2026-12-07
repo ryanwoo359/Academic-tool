@@ -56,9 +56,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # GitHub's Intel Macs: its Apple Silicon ones are often too busy to start a build.
+          # The app is still universal: one app for Apple Silicon and Intel Macs.
+          - os: macos-15-intel
             name: mac
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin # one app for Apple Silicon and Intel Macs
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
           - os: windows-latest
             name: windows
             rust-targets: x86_64-pc-windows-msvc
@@ -119,8 +121,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, build]
+    # Publishes whatever was built: if one app couldn't be built (e.g. GitHub had no free Mac), the
+    # other is still released, and "Re-run failed jobs" on the run adds the missing one later.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write # to publish the release
@@ -147,7 +151,8 @@ jobs:
             "is damaged", run `xattr -cr "/Applications/UCSF Tool.app"` in Terminal.
           - **Windows:** on the blue SmartScreen box click **More info** → **Run anyway**.
           EOF
-          files="dist/UCSF-Tool-mac.zip dist/UCSF-Tool-setup.exe"
+          files=$(ls dist/UCSF-Tool-mac.zip dist/UCSF-Tool-setup.exe 2> /dev/null || true)
+          if [ -z "$files" ]; then echo "Neither app was built, so there's nothing to release."; exit 1; fi
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $files --clobber --repo "$GITHUB_REPOSITORY" # a re-run replaces the files
           else

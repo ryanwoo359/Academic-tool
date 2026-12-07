@@ -23,9 +23,14 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-latest
+    # Linux: GitHub's Mac machines are often busy, and only the Mac build itself needs one
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install the libraries the desktop window is built with on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

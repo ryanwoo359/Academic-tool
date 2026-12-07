@@ -1,0 +1,27 @@
+{
+  "name": "ucsf-tool",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite --config frontend/vite.config.ts",
+    "build:ui": "tsc -p frontend && vite build --config frontend/vite.config.ts",
+    "test:ui": "vitest run --config frontend/vite.config.ts",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "22.10.2",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "vitest": "2.1.8"
+  },
+  "type": "module",
+  "dependencies": {
+    "exceljs": "4.4.0"
+  }
+}

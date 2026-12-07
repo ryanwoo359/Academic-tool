@@ -1,0 +1,151 @@
+# Tests the app, and builds the desktop app for macOS and Windows on GitHub's machines.
+#
+#   push to main, or a pull request   -> runs the tests
+#   push a tag like v1.0.1             -> tests, builds both apps, and publishes them as a GitHub
+#                                         Release: anyone can download them from the repo's
+#                                         Releases page (no GitHub account needed)
+#   "Run workflow" in the Actions tab  -> tests and builds both apps, attached to the run only
+#                                         (a trial build; nothing is published)
+#
+# To publish a new version:  git tag v1.0.1 && git push origin v1.0.1
+# The tag (without the "v") becomes the app's version number.
+name: Build desktop app
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test the screens and the engine
+        run: npm run test:ui
+      - name: Build the screens (the Rust side bundles them, so its tests need them)
+        run: npm run build:ui
+      - name: Test the Rust side
+        working-directory: src-tauri
+        run: cargo test --quiet
+
+  build:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: mac
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin # one app for Apple Silicon and Intel Macs
+          - os: windows-latest
+            name: windows
+            rust-targets: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Use the tag as the app's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          node -e '
+            const fs = require("fs"), file = "src-tauri/tauri.conf.json";
+            const conf = JSON.parse(fs.readFileSync(file, "utf8"));
+            conf.version = process.argv[1];
+            fs.writeFileSync(file, JSON.stringify(conf, null, 2));
+          ' "${GITHUB_REF_NAME#v}"
+
+      - name: Build the Mac app (Apple Silicon + Intel)
+        if: runner.os == 'macOS'
+        run: |
+          npx tauri build --target universal-apple-darwin --bundles app
+          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/UCSF Tool.app"
+          "$app/Contents/MacOS/ucsf-tool" --self-test
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" dist/UCSF-Tool-mac.zip
+
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          npx tauri build --bundles nsis
+          mkdir -p dist
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe dist/UCSF-Tool-setup.exe
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "src-tauri\target\release\ucsf-tool.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UCSF-Tool-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Download
+
+          | | File |
+          |---|---|
+          | **macOS** (Apple Silicon and Intel, macOS 11 or later) | `UCSF-Tool-mac.zip`: unzip it and drag **UCSF Tool** into Applications |
+          | **Windows** 10 / 11 | `UCSF-Tool-setup.exe`: run it to install |
+
+          The apps aren't code-signed, so the first launch shows a security prompt:
+
+          - **macOS:** right-click the app → **Open** → **Open** (only needed once). If macOS says the app
+            "is damaged", run `xattr -cr "/Applications/UCSF Tool.app"` in Terminal.
+          - **Windows:** on the blue SmartScreen box click **More info** → **Run anyway**.
+          EOF
+          files="dist/UCSF-Tool-mac.zip dist/UCSF-Tool-setup.exe"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber --repo "$GITHUB_REPOSITORY" # a re-run replaces the files
+          else
+            gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" \
+              --title "UCSF Tool ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi

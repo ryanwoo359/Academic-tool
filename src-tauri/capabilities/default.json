@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Lets the app's pages save files (Save dialog or the export folder), pick the export folder, and match the window's title bar to the chosen appearance.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-save-file",
+    "allow-get-export-folder",
+    "allow-choose-export-folder",
+    "allow-clear-export-folder",
+    "core:window:allow-set-theme"
+  ]
+}

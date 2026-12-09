@@ -47,6 +47,7 @@ export function CompactUpload({ accept, busy, onFile, name }: UploadProps & { na
       </span>
       <label className="btn secondary">
         <FileInput accept={accept} onFile={onFile} />
+        <Icon name="upload" />
         <span className="btn-label">{busy ? "Uploading…" : "Upload new file"}</span>
       </label>
     </div>

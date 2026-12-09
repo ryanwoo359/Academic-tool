@@ -1,7 +1,7 @@
 // The sidebar: logo, the two tools, Settings, and collapsing to a slim strip of icons (remembered).
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import { writeSetting } from "../desktop";
+import { motionReduced, writeSetting } from "../desktop";
 import { Icon } from "./icons";
 
 export type Page = "summatives" | "formatives" | "settings";
@@ -24,9 +24,20 @@ function NavLink({ page, label, href, current }: { page: Page; label: string; hr
 export function Sidebar({ current }: { current: Page }) {
   // index.html sets the class before the first paint, so the sidebar doesn't flicker
   const [collapsed, setCollapsed] = useState(() => document.documentElement.classList.contains("sidebar-collapsed"));
-  useEffect(() => {
-    document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
+  // Before the browser draws: the new width and, when it changed (not the first draw), the page's
+  // slide to follow the sidebar's edge (.sidebar-sliding, see "Keeping the page smooth" in app.css).
+  const slideEnd = useRef<number>();
+  const shown = useRef(collapsed); // what's on screen, so only a real change slides
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("sidebar-collapsed", collapsed);
     writeSetting("sidebarCollapsed", collapsed ? "1" : "0");
+    if (shown.current === collapsed) return;
+    shown.current = collapsed;
+    if (motionReduced()) return;
+    root.classList.add("sidebar-sliding");
+    window.clearTimeout(slideEnd.current);
+    slideEnd.current = window.setTimeout(() => root.classList.remove("sidebar-sliding"), 300); // the slide is 220 ms
   }, [collapsed]);
 
   return (

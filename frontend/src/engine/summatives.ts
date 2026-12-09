@@ -395,7 +395,7 @@ function addTotals(g: WorkGrid, headerRow: number, headers: CellValue[], questio
     if (!any) continue;
     const final = finalScore(tally);
     finals.set(r, final);
-    [tally[2], tally[1], tally[0], final, final >= passMark ? "Yes" : "No"].forEach((v, i) => g.set(r, totalCols[i], v));
+    [tally[2], tally[1], tally[0], final, SCORES[finalBand(final, passMark)].label].forEach((v, i) => g.set(r, totalCols[i], v));
   }
   return { totalCols, finals };
 }

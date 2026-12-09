@@ -1,12 +1,16 @@
 // A toolbar button that opens a panel underneath it. Clicking outside or pressing Escape closes it.
-import { useEffect, useRef, useState } from "react";
+// With `label` the button shows only its icon, and a tooltip gives the label (and `hint`).
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Icon } from "./icons";
+import { Tooltip, tooltipProps } from "./Tooltip";
 
-export function Popover({ button, title, className = "", panelClass = "", align = "right", caret = false, children }: {
+export function Popover({ button, title, label, hint, className = "", panelClass = "", align = "right", caret = false, children }: {
   button: ReactNode; // what the button shows
-  title?: string;
+  title?: string; // a plain browser tooltip (buttons with text)
+  label?: string; // an icon-only button's name, shown in its tooltip
+  hint?: string; // a short explanation under the label in the tooltip
   className?: string; // extra classes for the button
   panelClass?: string;
   align?: "left" | "right"; // which edge of the button the panel lines up with
@@ -28,14 +32,24 @@ export function Popover({ button, title, className = "", panelClass = "", align 
     };
   }, [open]);
 
+  const tipId = useId();
   const close = () => setOpen(false);
+  const trigger = (
+    <button type="button" className={`popover-button ${className}`.trim()} aria-expanded={open}
+            {...(label ? tooltipProps(tipId, label, hint) : { title })}
+            onClick={() => setOpen((o) => !o)}>
+      {button}
+      {caret && <Icon name="chevron" className="caret" />}
+    </button>
+  );
   return (
     <div className={`popover${open ? " open" : ""}`} ref={ref}>
-      <button type="button" className={`popover-button ${className}`.trim()} title={title} aria-expanded={open}
-              onClick={() => setOpen((o) => !o)}>
-        {button}
-        {caret && <Icon name="chevron" className="caret" />}
-      </button>
+      {label ? (
+        <span className="tooltip-anchor">
+          {trigger}
+          <Tooltip id={tipId} label={label} hint={hint} align={align} />
+        </span>
+      ) : trigger}
       {open && (
         <div className={`popover-panel align-${align} ${panelClass}`.trim()} role="dialog">
           {typeof children === "function" ? children(close) : children}

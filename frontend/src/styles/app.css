@@ -133,19 +133,25 @@ svg { flex-shrink: 0; }
 .layout { display: flex; min-height: 100vh; }
 main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
 
+/* Collapsing slides the sidebar between 212px and 60px. Everything keeps its place while it moves:
+   the side padding never changes, so each icon is already where it ends up (centered in 60px: 10px
+   padding + the 40px icon row + 10px); the
+   words fade and are clipped by the narrowing sidebar; the logo shrinks; the "Tools" heading
+   fades but keeps its room, so nothing below it moves up. */
 .sidebar {
-  width: 212px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  --sidebar-ease: cubic-bezier(.2, .7, .2, 1);
+  width: 212px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow: hidden auto;
   display: flex; flex-direction: column;
-  background: var(--sidebar); border-right: 1px solid var(--line); padding: 18px 10px 12px;
-  transition: width .18s ease, padding .18s ease;
+  background: var(--sidebar); border-right: 1px solid var(--line); padding: 24px 10px 20px;
+  transition: width .22s var(--sidebar-ease);
 }
 .brand {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  padding: 6px 8px 22px; margin-bottom: 14px; border-bottom: 1px solid var(--line);
-  font-weight: 650; font-size: 19px; letter-spacing: -.01em; color: var(--heading);
+  display: flex; align-items: center; justify-content: center; height: 42px; box-sizing: content-box;
+  padding: 6px 0 22px; margin-bottom: 14px; border-bottom: 1px solid var(--line);
+  font-weight: 650; font-size: 19px; letter-spacing: -.01em; color: var(--heading); white-space: nowrap;
 }
 /* the logo has a navy version for light mode and a white one for dark mode */
-.brand-logo { height: 42px; width: auto; }
+.brand-logo { height: 42px; width: auto; transition: height .22s var(--sidebar-ease); }
 .brand-logo.for-dark { display: none; }
 :root[data-theme="dark"] .brand-logo.for-light { display: none; }
 :root[data-theme="dark"] .brand-logo.for-dark { display: block; }
@@ -153,15 +159,20 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
   :root:not([data-theme="light"]) .brand-logo.for-light { display: none; }
   :root:not([data-theme="light"]) .brand-logo.for-dark { display: block; }
 }
+.brand-name {
+  display: inline-block; max-width: 60px; margin-left: 12px; overflow: hidden;
+  transition: max-width .22s var(--sidebar-ease), margin .22s var(--sidebar-ease), opacity .16s ease .06s;
+}
 .nav-heading {
-  margin: 0 0 8px; padding: 0 12px; font-size: 11px; font-weight: 650;
-  letter-spacing: .07em; text-transform: uppercase; color: var(--faint);
+  margin: 4px 0 10px; padding: 0 11px; font-size: 11px; font-weight: 650; white-space: nowrap;
+  letter-spacing: .07em; text-transform: uppercase; color: var(--faint); transition: opacity .16s ease .06s;
 }
-.nav { display: flex; flex-direction: column; gap: 6px; }
+.nav { display: flex; flex-direction: column; gap: 8px; }
 .nav a, .sidebar-toggle {
-  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm);
-  color: var(--muted); text-decoration: none; font-weight: 550; font-size: 14px;
+  display: flex; align-items: center; gap: 12px; padding: 12px 11px; border-radius: var(--radius-sm);
+  color: var(--muted); text-decoration: none; font-weight: 550; font-size: 14px; white-space: nowrap; overflow: hidden;
 }
+.nav a span, .sidebar-toggle span { transition: opacity .16s ease .06s; } /* fade in once there's room for them */
 .nav svg, .sidebar-toggle svg {
   width: 18px; height: 18px;
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
@@ -169,29 +180,46 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
 .nav a:hover, .sidebar-toggle:hover { background: var(--surface-3); color: var(--ink); }
 .nav a.active { background: var(--brand-soft); color: var(--brand-text); }
 .sidebar-toggle {
-  width: 100%; background: none; border: 0; box-shadow: none; cursor: pointer; font-family: inherit;
-  justify-content: center; text-align: center; /* centered in the sidebar (both, so every web view agrees) */
+  width: 100%; justify-content: flex-start; background: none; border: 0; box-shadow: none; cursor: pointer; font-family: inherit; text-align: left;
 }
-.sidebar-toggle svg { transition: transform .18s ease; }
-/* an empty space the size of the arrow on the right, so the word "Collapse" itself is centered */
-.sidebar-toggle::after { content: ""; width: 18px; flex: none; }
+.sidebar-toggle svg { transition: transform .22s var(--sidebar-ease); }
 
 /* Settings link, pinned to the bottom of the sidebar */
 .nav-bottom { margin-top: auto; padding-top: 12px; }
-.nav-bottom + .sidebar-toggle { margin-top: 6px; }
+.nav-bottom + .sidebar-toggle { margin-top: 8px; }
 
 @media (min-width: 721px) {
-  .sidebar-collapsed .sidebar { width: 60px; padding: 18px 8px 12px; }
-  .sidebar-collapsed .brand { justify-content: center; padding: 6px 0 22px; }
-  .sidebar-collapsed .brand-logo { height: auto; width: 42px; }
-  .sidebar-collapsed .sidebar-toggle::after { display: none; }
-  .sidebar-collapsed .brand-name,
+  .sidebar-collapsed .sidebar { width: 60px; }
+  .sidebar-collapsed .brand-logo { height: 20px; } /* 42px wide, like the icons' row */
+  .sidebar-collapsed .brand-name { max-width: 0; margin-left: 0; opacity: 0; }
   .sidebar-collapsed .nav-heading,
   .sidebar-collapsed .nav a span,
-  .sidebar-collapsed .sidebar-toggle span { display: none; }
-  .sidebar-collapsed .nav a, .sidebar-collapsed .sidebar-toggle { justify-content: center; padding: 9px 0; }
+  .sidebar-collapsed .sidebar-toggle span { opacity: 0; transition-delay: 0s; transition-duration: .1s; } /* fade out at once */
+  .sidebar-collapsed .brand-name { transition: max-width .22s var(--sidebar-ease), margin .22s var(--sidebar-ease), opacity .1s ease; }
   .sidebar-collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+
+  /* Keeping the page smooth while the sidebar slides, however big the grid: the sidebar is its own
+     layer over the page's left edge, so only it changes width frame by frame. The page takes its
+     new width at once (one layout of the grid instead of one per frame, which in Safari's engine
+     costs ~50 ms each), then glides into place with a transform, which doesn't redo layout.
+     Sidebar.tsx adds .sidebar-sliding for the length of the slide. */
+  .layout { overflow-x: clip; } /* no scrollbar from the page while it's shifted */
+  .sidebar { position: fixed; left: 0; top: 0; z-index: 30; }
+  main { margin-left: 212px; }
+  .sidebar-collapsed main { margin-left: 60px; }
+  .sidebar-sliding main { animation: page-follows-expand .22s cubic-bezier(.2, .7, .2, 1); }
+  .sidebar-sliding.sidebar-collapsed main { animation-name: page-follows-collapse; }
+  /* the essay reader is fixed to the window, but while the page moves it would move with it:
+     the opposite slide keeps it still. Its opening slide-in (reader-in, grid.css) stays in the
+     list, so it isn't replayed when the slide ends. */
+  .sidebar-sliding .essay-reader { animation: reader-in .16s ease-out, page-follows-collapse .22s cubic-bezier(.2, .7, .2, 1); }
+  .sidebar-sliding.sidebar-collapsed .essay-reader { animation-name: reader-in, page-follows-expand; }
+  /* the grid keeps its own layer, so the page dropping its layer after the slide doesn't redraw it */
+  .sheet-scroll { will-change: transform; }
 }
+/* the page starts where the sidebar's edge was (152px = 212 - 60) and moves with it */
+@keyframes page-follows-collapse { from { transform: translateX(152px); } }
+@keyframes page-follows-expand { from { transform: translateX(-152px); } }
 
 /* Narrow windows: the sidebar becomes a bar across the top */
 @media (max-width: 720px) {
@@ -200,11 +228,12 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
     width: auto; height: auto; position: static; flex-direction: row; align-items: center; gap: 12px;
     border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 16px; overflow: visible;
   }
-  .brand { padding: 0; margin: 0; border: 0; }
+  .brand { height: auto; padding: 0; margin: 0; border: 0; }
   .brand-logo { height: 28px; }
   .brand-name, .nav-heading, .sidebar-toggle { display: none; }
   .nav { gap: 2px; }
   .nav { flex-direction: row; }
+  .nav a { padding: 10px 11px; } /* the top bar keeps its compact links */
   .nav-bottom { margin: 0 0 0 auto; padding: 0; }
   .nav-bottom a span { display: none; }
   main { padding: 20px 16px 40px; }
@@ -299,9 +328,13 @@ button, .btn {
   padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid transparent;
   background: var(--brand); color: var(--brand-ink);
   font-family: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.3; text-decoration: none; white-space: nowrap; cursor: pointer;
-  box-shadow: var(--shadow-sm); transition: background .12s, border-color .12s;
+  box-shadow: var(--shadow-sm); transition: background .12s, border-color .12s, scale .12s ease-out;
 }
 button:hover, .btn:hover { background: var(--brand-hover); }
+/* Pressed: every button dips a little while held and springs back on release. Wide or large
+   buttons (cards, full-width rows) dip less, so they don't seem to jump. */
+button:not(:disabled):active, .btn:not(:disabled):active { scale: .96; transition-duration: .06s; }
+.theme-option:not(:disabled):active, .sidebar-toggle:not(:disabled):active { scale: .985; }
 .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn.secondary { background: var(--surface); color: var(--ink); border-color: var(--control-line); }
 .btn.secondary:hover { background: var(--surface-2); }
@@ -395,19 +428,16 @@ select:hover { border-color: var(--faint); }
 .toolbar.size-narrow .search, .toolbar.size-tiny .search { flex-basis: 100%; max-width: none; min-width: 0; order: 1; }
 .toolbar.size-narrow .field, .toolbar.size-tiny .field { flex: 1 1 auto; }
 .toolbar.size-narrow .field select, .toolbar.size-tiny .field select { flex: 1; }
-.toolbar.size-narrow .actions, .toolbar.size-tiny .actions { margin-left: 0; }
-.toolbar.size-narrow .actions > *, .toolbar.size-tiny .actions > * { flex: 1 1 0; }
-.toolbar.size-narrow .actions > .score-tools { flex-basis: 100%; } /* the pair gets its own row */
-.toolbar.size-narrow .score-tools > .popover, .toolbar.size-tiny .score-tools > .popover { flex: 1 1 0; }
-.toolbar.size-narrow .actions .popover-button, .toolbar.size-narrow .actions > .btn,
-.toolbar.size-tiny .actions .popover-button, .toolbar.size-tiny .actions > .btn { width: 100%; }
-.toolbar.size-tiny .actions .btn-text, .toolbar.size-tiny .field > label { display: none; }
+.toolbar.size-medium .actions, .toolbar.size-narrow .actions, .toolbar.size-tiny .actions { justify-content: flex-end; }
+.toolbar.size-tiny .field > label { display: none; }
 /* when the buttons share the row, their panels open across the toolbar */
 .toolbar.size-narrow .actions .popover, .toolbar.size-tiny .actions .popover { position: static; }
 .toolbar.size-narrow .actions .popover-panel, .toolbar.size-tiny .actions .popover-panel { left: 0; right: 0; width: auto; }
 .hide-panel { display: flex; flex-direction: column; gap: 10px; width: max-content; max-width: min(420px, calc(100vw - 32px)); }
 @media (max-width: 1500px) { .legend .keys-tip { display: none; } } /* keeps the status line on one row */
 .toolbar-group.actions { margin-left: auto; gap: 8px; } /* stays on the right when the toolbar wraps */
+/* icon-only toolbar buttons: the name is in a tooltip */
+.workspace .toolbar .btn.icon-only, .workspace .toolbar .tool-btn { padding: 6px 10px; }
 .tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tool-btn .count {
   min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--surface-3); color: var(--muted);
@@ -530,7 +560,7 @@ select:hover { border-color: var(--faint); }
 .entry.linked { box-shadow: 0 0 0 2px var(--accent); }
 .entry.flash { animation: entry-flash 1.2s ease-out; }
 @keyframes entry-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
-@media (prefers-reduced-motion: reduce) { .entry.flash { animation: none; box-shadow: 0 0 0 3px var(--accent); } }
+[data-reduce-motion] .entry.flash { animation: none; box-shadow: 0 0 0 3px var(--accent); }
 .history-changes { margin: 10px 0 0; }
 .history-changes summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 12.5px; }
 .history-changes ul { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; color: var(--ink); }
@@ -568,6 +598,25 @@ select:hover { border-color: var(--faint); }
 .export-hint { font-size: 12.5px; }
 .export-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 @media (max-width: 640px) { .export-folder { flex-wrap: wrap; } .export-actions { width: 100%; } }
+.setting-row {
+  display: flex; align-items: center; gap: 16px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2);
+}
+.setting-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.setting-name { font-weight: 600; font-size: 13.5px; }
+.setting-hint { font-size: 12.5px; }
+.choice-group {
+  display: inline-flex; flex-shrink: 0; padding: 3px; gap: 2px;
+  border: 1px solid var(--control-line); border-radius: var(--radius-sm); background: var(--surface);
+}
+.choice-group button {
+  min-width: 64px; padding: 5px 12px; border: 0; border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent; color: var(--muted); box-shadow: none; font-size: 13px; font-weight: 600;
+  transition: background-color .15s ease, color .15s ease, scale .12s ease-out;
+}
+.choice-group button:hover { background: var(--surface-2); color: var(--ink); }
+.choice-group button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 640px) { .setting-row { flex-wrap: wrap; } }
 .settings-head h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--heading); }
 .settings-head p { margin: 2px 0 16px; font-size: 13.5px; }
 .theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -576,13 +625,19 @@ select:hover { border-color: var(--faint); }
   display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px;
   box-shadow: none; text-align: left;
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, scale .12s ease-out;
 }
 .theme-option:hover { background: var(--surface-2); }
 .theme-option[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+/* Choosing an appearance: the window cross-fades (SettingsPage uses View Transitions), the chosen
+   card's outline fades in where it is, and its check mark pops in. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: ease; }
 .theme-option-label { display: flex; align-items: center; gap: 8px; padding: 0 2px 2px; font-size: 13.5px; font-weight: 600; }
 .theme-option-label svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
 .theme-option-label .check { margin-left: auto; width: 18px; height: 18px; padding: 3px; border-radius: 50%; color: var(--accent-ink); background: var(--accent); stroke-width: 3; visibility: hidden; }
-.theme-option[aria-checked="true"] .check { visibility: visible; }
+.theme-option[aria-checked="true"] .check { visibility: visible; animation: check-pop .28s cubic-bezier(.2, .7, .2, 1.3); }
+@keyframes check-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-reduce-motion] .theme-option .check { animation: none; }
 
 /* Mini window previews (fixed colors, whatever the current theme) */
 .pv {
@@ -608,6 +663,9 @@ select:hover { border-color: var(--faint); }
   overflow: auto; max-height: calc(100vh - 140px); min-height: 240px;
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
   overscroll-behavior: contain;
+  /* its inside is laid out on its own: resizing it (e.g. while the sidebar slides) doesn't make
+     the browser lay out every cell of a big sheet again on each frame */
+  contain: layout paint;
 }
 .sheet-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
 .sheet-scroll::-webkit-scrollbar-track { background: var(--surface-2); }
@@ -729,6 +787,26 @@ table.formative tbody tr:hover td:first-child { background: var(--row-hover); }
 :root[data-theme="dark"] .toast { background: #e6e9ee; color: #111827; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { background: #e6e9ee; color: #111827; } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation-duration: 2s !important; }
+/* Reduce motion (Settings): set on <html> by applyMotion in desktop.ts, from the user's choice or the computer's. */
+[data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after { transition: none !important; animation-duration: 2s !important; }
+
+/* ---------- Tooltips: the name of an icon-only button (components/Tooltip.tsx) ---------- */
+.tooltip-anchor { position: relative; display: inline-flex; }
+.tooltip {
+  position: absolute; top: calc(100% + 8px); z-index: 40; width: max-content; max-width: min(240px, calc(100vw - 16px));
+  translate: var(--tip-shift, 0px) 0; /* set by Tooltip.tsx to keep it inside the window */
+  padding: 6px 10px; border-radius: var(--radius-sm); background: var(--heading); color: var(--surface);
+  box-shadow: var(--shadow-lg); font-size: 12.5px; line-height: 1.4; font-weight: 400; text-align: left; white-space: normal;
+  pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s;
 }
+.tooltip b { display: block; font-weight: 650; }
+.tooltip span { display: block; margin-top: 2px; opacity: .85; }
+.tooltip.align-left { left: 0; }
+.tooltip.align-right { right: 0; }
+.tooltip.align-center { left: 50%; transform: translateX(-50%); }
+/* after a moment when pointed at; at once when reached with the keyboard */
+.tooltip-anchor:hover > .tooltip { opacity: 1; visibility: visible; transition-delay: .3s; }
+.tooltip-anchor:has(:focus-visible) > .tooltip { opacity: 1; visibility: visible; }
+.popover.open .tooltip { display: none; } /* not over its own open panel */
+/* one at a time: pointing at a button hides the tooltip of another that still has keyboard focus */
+body:has(.tooltip-anchor:hover) .tooltip-anchor:not(:hover) > .tooltip { opacity: 0; visibility: hidden; }

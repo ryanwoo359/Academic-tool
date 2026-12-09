@@ -130,9 +130,9 @@ describe("totals, final score and passing", () => {
     expect(headers(ws).slice(13)).toEqual(TOTAL_HEADERS);
     expect([s.analysis.questionCount, s.analysis.passMark]).toEqual([3, 2]);
     expect([3, 4, 5].map((r) => rowValues(ws, r, 14, 18))).toEqual(
-      [[1, 1, 1, 1.5, "No"], [2, 1, 0, 2.5, "Yes"], [1, 1, 1, 1.5, "No"]]);
+      [[1, 1, 1, 1.5, "NP"], [2, 1, 0, 2.5, "BP"], [1, 1, 1, 1.5, "NP"]]); // Passed is the final score's band
     expect(value(ws, 2, 14)).toBeNull(); // the essay-marker row has no scores
-    expect(fillOf(ws, "R4")).toBe("C6EFCE");
+    expect(fillOf(ws, "R4")).toBe("FFEB9C"); // Passed "BP" is yellow, like its final score
     expect(ws.getCell(1, 14).font.bold).toBe(true);
   });
 
@@ -143,8 +143,8 @@ describe("totals, final score and passing", () => {
     const s = await open([header, exactly, under]);
     const ws = await download(s);
     expect(s.analysis.passMark).toBe(17.5);
-    expect(rowValues(ws, 2, 28, 32)).toEqual([17, 1, 7, 17.5, "Yes"]);
-    expect(rowValues(ws, 3, 28, 32)).toEqual([17, 0, 8, 17, "No"]);
+    expect(rowValues(ws, 2, 28, 32)).toEqual([17, 1, 7, 17.5, "BP"]);
+    expect(rowValues(ws, 3, 28, 32)).toEqual([17, 0, 8, 17, "NP"]);
   });
 
   it("colors the final score by band", async () => {
@@ -267,7 +267,7 @@ describe("sorting students by final score", () => {
     const ws = await download(s, { rank: "desc" });
     expect(columnA(ws)).toEqual(["c", "a", "b", "d"]);
     // the whole row moved: its ID, scores, colors, totals, and formulas pointing at their own row
-    expect(rowValues(ws, 2, 1, 10)).toEqual(["c", 3, 2, 2, "=C2+D2", 2, 0, 0, 2, "Yes"]);
+    expect(rowValues(ws, 2, 1, 10)).toEqual(["c", 3, 2, 2, "=C2+D2", 2, 0, 0, 2, "BP"]);
     expect(fillOf(ws, "C2")).toBe("C6EFCE");
     expect(value(ws, 7, 2)).toBe("# of 2s (FP)"); // count rows stay below the students
     expect(columnA(await download(s, { rank: "bogus" as never }))).toEqual(["a", "b", "c", "d"]);
@@ -397,7 +397,7 @@ describe("bonus and omitted questions", () => {
     expect(st.questions.find((q) => q.q === 25)!.status).toBe("bonus");
     // in the download: final 17.5 is now in the BP band (17-18), so it's yellow and passes
     const ws = await download(s);
-    expect(rowValues(ws, 2, 31, 32)).toEqual([17.5, "Yes"]);
+    expect(rowValues(ws, 2, 31, 32)).toEqual([17.5, "BP"]);
     expect(fillOf(ws, "AE2")).toBe("FFEB9C");
   });
 
@@ -410,7 +410,7 @@ describe("bonus and omitted questions", () => {
     expect(s.analysis.finals.get(3)).toBe(12); // 24 ones count, not 25
     expect(st.pass.note).toContain("Q18 is omitted");
     const ws = await download(s);
-    expect(rowValues(ws, 2, 28, 32)).toEqual([17, 0, 7, 17, "Yes"]); // 2s / 1s / 0s leave Q18 out
+    expect(rowValues(ws, 2, 28, 32)).toEqual([17, 0, 7, 17, "BP"]); // 2s / 1s / 0s leave Q18 out
     expect(headers(ws)).toContain("Q18 Pts (Omitted)");
     // its own column still shows its scores and counts
     expect(s.analysis.questions.get(18)!.scores.get(2)).toBe(1);

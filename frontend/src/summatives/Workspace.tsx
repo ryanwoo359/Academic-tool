@@ -20,16 +20,15 @@ import {
 } from "./model";
 import "./grid.css";
 
-const BAND_MEANING: Record<Score, string> = { 0: "not passing", 1: "passing (BP)", 2: "passing (FP)" };
+const BAND_MEANING: Record<Score, string> = { 0: "No Pass", 1: "Borderline Passing", 2: "Full Pass" };
 const SORTS: SortKey[] = ["original", "number", "mc_first", "essay_first"];
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘Z" : "Ctrl+Z";
 
 type ToolbarSize = "wide" | "medium" | "narrow" | "tiny";
 
 /** How much room the toolbar has (it changes with the window and the sidebar):
- *  wide = one row; medium = view tools on one row, actions on the next; narrow = search on
- *  its own row, the scoring pair on one row and History + Download on the next;
- *  tiny = the actions show icons only. */
+ *  wide = one row; medium = view tools on one row, the action icons on the next;
+ *  narrow / tiny = the search gets its own row too (tiny also drops the "Sort" label). */
 function useToolbarSize(ref: RefObject<HTMLElement>): ToolbarSize {
   const [size, setSize] = useState<ToolbarSize>("wide");
   useEffect(() => {
@@ -37,7 +36,7 @@ function useToolbarSize(ref: RefObject<HTMLElement>): ToolbarSize {
     if (!el) return;
     const measure = () => {
       const w = el.clientWidth;
-      setSize(w >= 1130 ? "wide" : w >= 680 ? "medium" : w >= 440 ? "narrow" : "tiny");
+      setSize(w >= 900 ? "wide" : w >= 600 ? "medium" : w >= 400 ? "narrow" : "tiny");
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -146,11 +145,21 @@ export function Workspace({ session, onSession, view, onView }: {
               {SORTS.map((k) => <option key={k} value={k}>{state.sortOptions[k]}</option>)}
             </select>
           </div>
+          <label className="search" title={anonymous
+            ? "Student info is hidden, so students are found by ID only (type 3 or ID 3). The download always has every student."
+            : "Find students by name, StudentID, email or ID (type ID 3 or #3 for that ID only). The download always has every student."}>
+            <Icon name="search" />
+            <input type="search" placeholder={anonymous ? "Find by ID" : "Find student or ID"} value={search} onChange={(e) => setSearch(e.target.value)}
+                   aria-label="Find student" />
+          </label>
+          {search && <span className="muted tip">Showing {shownStudents} of {studentCount} students</span>}
+        </div>
+        <div className="toolbar-group actions">
           {(hasInfo || hasEssayText) && (
-            <Popover align="left" className={`tool-btn menu-btn${hiddenCount ? " active" : ""}`} panelClass="hide-panel" caret
-                     title="Hide columns on screen and in the downloaded file"
-                     button={<><Icon name="hide" /><span className="btn-text">{hiddenCount ? "Hidden" : "Hide"}</span>
-                       {hiddenCount > 0 && <span className="count">{hiddenCount}</span>}</>}>
+            <Popover className={`tool-btn menu-btn${hiddenCount ? " active" : ""}`} panelClass="hide-panel" caret
+                     label={hiddenCount ? `Hidden columns (${hiddenCount})` : "Hide columns"}
+                     hint="Hide student info or essay text, on screen and in the downloaded file"
+                     button={<><Icon name="hide" />{hiddenCount > 0 && <span className="count">{hiddenCount}</span>}</>}>
               {hasInfo && (
                 <label className="switch" title={`Hides ${infoNames}`}>
                   <input type="checkbox" checked={hideInfo} onChange={(e) => setHideInfo(e.target.checked)} />
@@ -165,31 +174,18 @@ export function Workspace({ session, onSession, view, onView }: {
               )}
             </Popover>
           )}
-          <label className="search" title={anonymous
-            ? "Student info is hidden, so students are found by ID only (type 3 or ID 3). The download always has every student."
-            : "Find students by name, StudentID, email or ID (type ID 3 or #3 for that ID only). The download always has every student."}>
-            <Icon name="search" />
-            <input type="search" placeholder={anonymous ? "Find by ID" : "Find student or ID"} value={search} onChange={(e) => setSearch(e.target.value)}
-                   aria-label="Find student" />
-          </label>
-          {search && <span className="muted tip">Showing {shownStudents} of {studentCount} students</span>}
-        </div>
-        <div className="toolbar-group actions">
-          {/* everything that changes the scores, side by side */}
-          <div className="score-tools" role="group" aria-label="Scoring">
-            <Popover className="tool-btn edit-btn" panelClass="change-panel" caret
-                     title="Change one question's score for everyone, or for everyone who gave an answer"
-                     button={<><Icon name="edit" /><span className="btn-text">Change scores</span></>}>
-              <div className="popover-title">Change scores</div>
-              <ChangeBar state={state} sort={sort} onApply={send} />
-            </Popover>
-            <QuestionsPanel state={state} sort={sort} onStatus={setStatus} />
-          </div>
+          <Popover className="tool-btn edit-btn" panelClass="change-panel" caret
+                   label="Change scores" hint="One question's score for everyone, or for everyone who gave an answer"
+                   button={<Icon name="edit" />}>
+            <div className="popover-title">Change scores</div>
+            <ChangeBar state={state} sort={sort} onApply={send} />
+          </Popover>
+          <QuestionsPanel state={state} sort={sort} onStatus={setStatus} />
           <HistoryPanel history={state.history} onUndo={(n) => send({ mode: "undo_entry", entry: n })}
                         onRedo={(n) => send({ mode: "redo_entry", entry: n })}
                         download={<DownloadButton secondary label="Download history" make={() => historyDownload(session, { anonymous })}
                                                   title="A separate Excel file listing every change made to the scores" />} />
-          <DownloadButton label="Download Excel" make={() => buildDownload(session, { sort, rank, hideInfo, hideEssay })}
+          <DownloadButton iconOnly label="Download Excel" make={() => buildDownload(session, { sort, rank, hideInfo, hideEssay })}
                           title="The sheet as shown: same question sort, student order and hidden columns" />
         </div>
       </div>

@@ -34,20 +34,36 @@ export function EssayReader({ q, row, textCols, ptsCol, who, position, total, ed
         <div className="reader-title">
           <span className="tag essay">Essay</span>
           <b>Q{q}</b>
-          <span className="reader-who">{row.key ? "Answer key" : who}</span>
+          {/* the student's name is on their grade card; rows with no card still say whose answer it is */}
+          {(row.key || !canScore) && <span className="reader-who">{row.key ? "Answer key" : who}</span>}
         </div>
         <button type="button" className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close the essay reader">
           <Icon name="close" />
         </button>
       </header>
 
-      <div className="reader-controls">
+      <nav className="reader-nav" aria-label="Students">
+        <button type="button" className="btn secondary" onClick={() => onMove(-1)} disabled={position <= 1} title="Previous student (↑)">
+          <Icon name="chevron" className="up" /> Previous
+        </button>
+        <span className="muted">Student {position} of {total}</span>
+        <button type="button" className="btn secondary" onClick={() => onMove(1)} disabled={position >= total} title="Next student (↓)">
+          Next <Icon name="chevron" />
+        </button>
+      </nav>
+
+      {/* This student's page: their grade for the question, then their answer. The key starts
+          each student at the top. */}
+      <div className="reader-body" key={position}>
         {canScore && (
-          <div className="reader-score">
-            <span className="reader-label">
-              Score{edited && <span className="reader-edited" title={`Changed by hand (original: ${original})`}> · changed</span>}
-            </span>
-            <div className="reader-score-buttons" role="radiogroup" aria-label={`Q${q} score`}>
+          <section className="reader-grade" aria-label={`${who}'s Q${q} score`}>
+            <div className="reader-grade-head">
+              <span className="reader-grade-who">{who}</span>
+              <span className="reader-label">
+                Q{q} score{edited && <span className="reader-edited" title={`Changed by hand (original: ${original})`}> · changed</span>}
+              </span>
+            </div>
+            <div className="reader-score-buttons" role="radiogroup" aria-label={`${who}'s Q${q} score`}>
               {SCORES.map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={current === String(s)}
                         className={`s${s}${current === String(s) ? " on" : ""}`}
@@ -57,20 +73,8 @@ export function EssayReader({ q, row, textCols, ptsCol, who, position, total, ed
               ))}
             </div>
             {edited && <button type="button" className="link-btn" onClick={() => onScore("original")}>Back to original ({original})</button>}
-          </div>
+          </section>
         )}
-        <div className="reader-nav">
-          <button type="button" className="btn secondary" onClick={() => onMove(-1)} disabled={position <= 1} title="Previous student (↑)">
-            <Icon name="chevron" className="up" /> Previous
-          </button>
-          <span className="muted">{position} of {total}</span>
-          <button type="button" className="btn secondary" onClick={() => onMove(1)} disabled={position >= total} title="Next student (↓)">
-            Next <Icon name="chevron" />
-          </button>
-        </div>
-      </div>
-
-      <div className="reader-body">
         {textCols.map((c) => {
           const text = formatValue(row.cells[c.col - 1]);
           return (

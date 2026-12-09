@@ -121,3 +121,47 @@ export function writeSetting(key: string, value: string): void {
     /* storage unavailable */
   }
 }
+
+// --------------------------------------------------------------------------
+// Motion
+// --------------------------------------------------------------------------
+/** "system" follows the computer's reduce-motion setting; "reduce" and "full" override it. */
+export type Motion = "system" | "reduce" | "full";
+
+const systemReduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let followSystem: (() => void) | null = null;
+
+export function savedMotion(): Motion {
+  try {
+    const m = localStorage.getItem("motion");
+    return m === "reduce" || m === "full" ? m : "system";
+  } catch {
+    return "system";
+  }
+}
+
+/** True when animations should be skipped (what the stylesheet sees as html[data-reduce-motion]). */
+export function motionReduced(): boolean {
+  return document.documentElement.hasAttribute("data-reduce-motion");
+}
+
+/** Apply and remember the motion choice. With "system", it keeps following the computer's setting. */
+export function applyMotion(motion: Motion, remember = true): void {
+  const query = systemReduce();
+  const update = () => {
+    const reduce = motion === "reduce" || (motion === "system" && !!query?.matches);
+    document.documentElement.toggleAttribute("data-reduce-motion", reduce);
+  };
+  if (followSystem) query?.removeEventListener("change", followSystem);
+  followSystem = motion === "system" ? update : null;
+  if (followSystem) query?.addEventListener("change", followSystem);
+  update();
+  if (remember) {
+    try {
+      if (motion === "system") localStorage.removeItem("motion");
+      else localStorage.setItem("motion", motion);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+}

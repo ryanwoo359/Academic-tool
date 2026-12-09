@@ -49,7 +49,7 @@ describe("the grid's data", () => {
     expect(sam.fills[col["Final Score"]]).toBe(1); // 4.5 is BP: yellow
     expect([ana.final, ana.fills[col["Final Score"]]]).toEqual([3, 0]); // under 3.5: red
     expect(ito.fills[col["Final Score"]]).toBe(1); // exactly 4: yellow
-    expect([sam.fills[col["Passed"]], ruiz.fills[col["Passed"]]]).toEqual([2, 0]);
+    expect([sam.fills[col["Passed"]], ruiz.fills[col["Passed"]]]).toEqual([1, 0]); // BP / NP, the final score's band
     expect([sam.fills[col["Q3 Pts"]], ruiz.fills[col["Q1 Pts"]]]).toEqual([1, 0]);
     expect(sam.fills[col["Q1"]]).toBeNull(); // answers aren't colored
     expect(state.rows[0].final).toBeNull(); // the answer key isn't a student

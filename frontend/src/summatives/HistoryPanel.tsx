@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Popover } from "../components/Popover";
 import { Icon } from "../components/icons";
+import { motionReduced } from "../desktop";
 import { SCORE_LABEL, scoreText, type HistoryEntry, type Score } from "./model";
 
 type Standing = "active" | "undone" | "undo" | "redo" | "auto";
@@ -89,7 +90,7 @@ export function HistoryPanel({ history, onUndo, onRedo, download }: {
 
   const jump = (num: number) => {
     const el = list.current?.querySelector<HTMLElement>(`[data-entry="${num}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    el?.scrollIntoView({ block: "nearest", behavior: motionReduced() ? "auto" : "smooth" });
     setFlash(num);
     window.setTimeout(() => setFlash((f) => (f === num ? null : f)), 1200);
   };
@@ -100,8 +101,9 @@ export function HistoryPanel({ history, onUndo, onRedo, download }: {
   );
 
   return (
-    <Popover className="tool-btn" panelClass="history-body" caret title={`Change history (${n} ${n === 1 ? "entry" : "entries"})`}
-             button={<><Icon name="clock" /><span className="btn-text">History</span><span className="count">{n}</span></>}>
+    <Popover className="tool-btn" panelClass="history-body" caret
+             label={`Change history (${n} ${n === 1 ? "entry" : "entries"})`} hint="Every change to the scores; undo any one of them"
+             button={<><Icon name="clock" /><span className="count">{n}</span></>}>
       <div className="history-top">
         <div>
           <div className="history-title">Change history</div>

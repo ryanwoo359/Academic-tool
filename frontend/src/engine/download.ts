@@ -59,7 +59,7 @@ function writeAnalysis(ws: Worksheet, a: Analysis): void {
     q.scores.forEach((s, row) => restyle(ws.getCell(row, q.ptsCol as number), { fill: solidFill(SCORES[s].color) }));
   });
 
-  // each student's totals, final score and whether it passes
+  // each student's totals, final score and its band (Passed: FP / BP / NP)
   TOTAL_HEADERS.forEach((name, i) => {
     const cell = ws.getCell(a.headerRow, a.totalCols[i]);
     cell.value = name;
@@ -69,8 +69,7 @@ function writeAnalysis(ws: Worksheet, a: Analysis): void {
     a.totalCols.forEach((col, i) => {
       const cell = ws.getCell(row, col);
       cell.value = a.grid[row - 1][col - 1] as ExcelJS.CellValue;
-      if (TOTAL_KINDS[i] === "final") restyle(cell, { fill: solidFill(SCORES[finalBand(final, a.passMark)].color) });
-      if (TOTAL_KINDS[i] === "passed") restyle(cell, { fill: solidFill(SCORES[final >= a.passMark ? 2 : 0].color) });
+      if (TOTAL_KINDS[i] === "final" || TOTAL_KINDS[i] === "passed") restyle(cell, { fill: solidFill(SCORES[finalBand(final, a.passMark)].color) });
     });
   });
 

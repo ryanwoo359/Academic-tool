@@ -206,7 +206,7 @@ export class SummativeSession implements Versioned {
       });
     }
 
-    // the colors: scores, final scores by band, and passed (green) / not (red)
+    // the colors: scores, and the final score and Passed (FP / BP / NP) by band
     const ptsQ = new Map<number, number>();
     a.questions.forEach((q) => { if (q.ptsCol !== null) ptsQ.set(q.ptsCol, q.num); });
     const [finalCol, passedCol] = [totalCol(a, "final"), totalCol(a, "passed")];
@@ -218,7 +218,7 @@ export class SummativeSession implements Versioned {
         let fill: Score | null = null;
         if (ptsQ.has(col)) fill = a.questions.get(ptsQ.get(col) as number)?.scores.get(r) ?? null;
         else if (final !== null && col === finalCol) fill = finalBand(final, a.passMark);
-        else if (final !== null && col === passedCol) fill = final >= a.passMark ? 2 : 0;
+        else if (final !== null && col === passedCol) fill = finalBand(final, a.passMark); // FP / BP / NP, like the final score
         fills.push(fill);
       }
       rows.push({

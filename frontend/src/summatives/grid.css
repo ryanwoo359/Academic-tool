@@ -66,12 +66,7 @@ table.summative.live td.omitted.scored { color: var(--score-ink); filter: satura
 :root[data-theme="dark"] { --omit-hatch: rgba(255, 255, 255, .06); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --omit-hatch: rgba(255, 255, 255, .06); } }
 
-/* Change scores + Bonus / omit: one joined pair in the toolbar */
-.score-tools { display: flex; }
-.score-tools > .popover { display: flex; }
-.score-tools > .popover:first-child .popover-button { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.score-tools > .popover + .popover .popover-button { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
-.score-tools .popover-button:hover, .score-tools .popover.open .popover-button { position: relative; z-index: 1; }
+/* Bonus / omit */
 .tool-btn.questions-btn svg { stroke-width: 2; }
 .tool-btn.edit-btn .count { background: var(--accent); color: var(--accent-ink); }
 /* the Bonus / omit panel */
@@ -112,13 +107,13 @@ table.summative.live td.omitted.scored { color: var(--score-ink); filter: satura
 table.summative.live td.essay-text { cursor: pointer; }
 table.summative.live td.essay-text:hover { background: color-mix(in srgb, var(--essay-soft) 60%, var(--surface)); color: var(--ink); }
 .essay-reader {
-  position: fixed; z-index: 45; top: 16px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px));
+  position: fixed; z-index: 45; top: 16px; right: 16px; bottom: 16px; width: min(640px, calc(100vw - 32px));
   display: flex; flex-direction: column; outline: none;
   background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg);
   animation: reader-in .16s ease-out;
 }
 @keyframes reader-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .essay-reader { animation: none; } }
+[data-reduce-motion] .essay-reader { animation: none; }
 .reader-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
 .reader-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
 .reader-title b { color: var(--heading); }
@@ -129,14 +124,19 @@ table.summative.live td.essay-text:hover { background: color-mix(in srgb, var(--
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.reader-body { flex: 1 1 auto; overflow-y: auto; padding: 16px 20px 20px; }
+.reader-body { flex: 1 1 auto; overflow-y: auto; padding: 18px 24px 24px; }
 .reader-section + .reader-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .reader-section h3 { margin: 0 0 8px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .reader-text { margin: 0; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .reader-empty { margin: 0; color: var(--muted); font-style: italic; }
-.reader-controls { border-bottom: 1px solid var(--line); padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 12px; }
-.reader-score { display: flex; flex-direction: column; gap: 6px; }
-.reader-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+/* the student's grade card, above their answer */
+.reader-grade {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; padding: 14px 16px 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+}
+.reader-grade-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.reader-grade-who { font-size: 16px; font-weight: 650; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-label { flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .reader-edited { color: var(--edit); }
 .reader-score-buttons { display: flex; gap: 6px; }
 .reader-score-buttons button {
@@ -144,9 +144,9 @@ table.summative.live td.essay-text:hover { background: color-mix(in srgb, var(--
 }
 .reader-score-buttons .s2 { background: var(--fp); } .reader-score-buttons .s1 { background: var(--bp); } .reader-score-buttons .s0 { background: var(--np); }
 .reader-score-buttons button:hover { filter: brightness(.95); }
-.reader-score-buttons button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand-text); font-weight: 750; }
-.reader-score .link-btn { align-self: flex-start; }
-.reader-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.reader-score-buttons button.on { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--brand-text); font-weight: 750; }
+.reader-grade .link-btn { align-self: flex-start; }
+.reader-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .reader-nav .btn svg.up { transform: rotate(90deg); }
 .reader-nav .btn svg:not(.up) { transform: rotate(-90deg); }
 .reader-nav .btn:disabled { opacity: .5; cursor: default; }

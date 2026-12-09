@@ -1,10 +1,11 @@
 // Settings: appearance (System / Light / Dark) and the export folder downloads are saved to.
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { KeyboardEvent } from "react";
 
 import { Icon, type IconName } from "../components/icons";
 import { PageHead, useToast } from "../components/ui";
-import { applyTheme, exportFolder, inDesktopApp, savedTheme, type FolderStatus, type Theme } from "../desktop";
+import { applyMotion, applyTheme, exportFolder, inDesktopApp, motionReduced, savedMotion, savedTheme, type FolderStatus, type Motion, type Theme } from "../desktop";
 
 /** A tiny picture of the app in light or dark (fixed colors, whatever the current theme). */
 function Preview({ kind }: { kind: "light" | "dark" }) {
@@ -25,10 +26,17 @@ const THEMES: { theme: Theme; label: string; icon: IconName }[] = [
 function Appearance() {
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-
+  // The whole window cross-fades from the old appearance to the new one, where the browser
+  // can (View Transitions); elsewhere, or with reduce motion, it simply switches.
   const choose = (t: Theme) => {
-    setTheme(t);
-    applyTheme(t);
+    if (t === theme) return;
+    const swap = () => {
+      flushSync(() => setTheme(t)); // the new look must be on screen when the fade's "after" picture is taken
+      applyTheme(t);
+    };
+    const doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+    if (doc.startViewTransition && !motionReduced()) doc.startViewTransition(swap);
+    else swap();
   };
 
   // Arrow keys move between the choices (standard radio-group behaviour).
@@ -62,6 +70,73 @@ function Appearance() {
             </span>
           </button>
         ))}
+      </div>
+    </section>
+  );
+}
+
+const MOTIONS: { motion: Motion; label: string }[] = [
+  { motion: "system", label: "System" },
+  { motion: "reduce", label: "On" },
+  { motion: "full", label: "Off" },
+];
+
+/** Whether the computer itself asks for less motion (kept up to date while Settings is open). */
+function useSystemReduce(): boolean {
+  const query = () => window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const [reduce, setReduce] = useState(() => !!query()?.matches);
+  useEffect(() => {
+    const q = query();
+    if (!q) return;
+    const update = () => setReduce(q.matches);
+    q.addEventListener("change", update);
+    return () => q.removeEventListener("change", update);
+  }, []);
+  return reduce;
+}
+
+function MotionSetting() {
+  const [motion, setMotion] = useState<Motion>(savedMotion);
+  const system = useSystemReduce();
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const choose = (m: Motion) => {
+    setMotion(m);
+    applyMotion(m);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = (MOTIONS.findIndex((m) => m.motion === motion) + step + MOTIONS.length) % MOTIONS.length;
+    choose(MOTIONS[i].motion);
+    buttons.current[i]?.focus();
+  };
+  const hint = {
+    system: `Following your computer, which currently has reduce motion turned ${system ? "on" : "off"}.`,
+    reduce: "Animations are turned off: panels and selections change instantly.",
+    full: "Animations are on, whatever your computer's setting.",
+  }[motion];
+
+  return (
+    <section className="settings-section" aria-labelledby="motionLabel">
+      <div className="settings-head">
+        <h2 id="motionLabel">Motion</h2>
+        <p className="muted">Turn off sliding and fading animations, such as the sidebar collapsing.</p>
+      </div>
+      <div className="setting-row">
+        <div className="setting-text">
+          <span className="setting-name" id="reduceMotionLabel">Reduce motion</span>
+          <span className="setting-hint muted" id="reduceMotionHint" aria-live="polite">{hint}</span>
+        </div>
+        <div className="choice-group" role="radiogroup" aria-labelledby="reduceMotionLabel" aria-describedby="reduceMotionHint" onKeyDown={onKey}>
+          {MOTIONS.map((m, i) => (
+            <button key={m.motion} ref={(el) => { buttons.current[i] = el; }} type="button" role="radio"
+                    aria-checked={motion === m.motion} tabIndex={motion === m.motion ? 0 : -1} onClick={() => choose(m.motion)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -135,6 +210,7 @@ export function SettingsPage() {
     <>
       <PageHead title="Settings" intro="Preferences are saved on this computer." />
       <Appearance />
+      <MotionSetting />
       <ExportFolder />
     </>
   );

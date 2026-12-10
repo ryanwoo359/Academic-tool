@@ -16,6 +16,7 @@ import { EssayReader } from "./EssayReader";
 import { PERCENT_ROW, POINT_BISERIAL_LABEL, SUMMARY_LABELS } from "../engine/summatives";
 
 const COLOR: Record<Score, string> = { 2: "var(--fp)", 1: "var(--bp)", 0: "var(--np)" };
+const INK: Record<Score, string> = { 2: "var(--fp-ink)", 1: "var(--bp-ink)", 0: "var(--np-ink)" }; // Excel's classic dark text
 const FOOTER_ROW_HEIGHT = 30; // px; matches tfoot td height in grid.css
 // the engine's count rows, with the percentages shown inside the count cells instead of rows of their own
 const FOOTER_LABELS = [...SUMMARY_LABELS.slice(0, PERCENT_ROW), POINT_BISERIAL_LABEL];
@@ -50,7 +51,7 @@ const GridRow = memo(function GridRow({ row, columns, edited, selectedCol }: {
           : col.essayText && text ? "Click to read the whole answer" : text.length > 40 ? text : undefined;
         return (
           <td key={col.col} data-r={row.row} data-c={col.col} className={cls || undefined} title={title}
-              style={fill !== null ? { background: COLOR[fill] } : undefined}>
+              style={fill !== null ? { background: COLOR[fill], color: INK[fill] } : undefined}>
             {text}
           </td>
         );

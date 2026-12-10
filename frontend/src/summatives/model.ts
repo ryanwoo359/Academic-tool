@@ -24,6 +24,9 @@ export function questionsInViewOrder(state: State, sort: SortKey): Question[] {
   return [...state.questions].sort((a, b) => (pos.get(a.col) ?? 0) - (pos.get(b.col) ?? 0));
 }
 
+/** What each final score band means, in words. */
+export const BAND_MEANING: Record<Score, string> = { 0: "No Pass", 1: "Borderline Passing", 2: "Full Pass" };
+
 export interface Band { score: Score; label: string; relation: string; value: string }
 
 /** The final score bands: NP < mark, BP = mark–bpUpTo, FP > bpUpTo. */

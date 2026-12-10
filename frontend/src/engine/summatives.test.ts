@@ -6,7 +6,7 @@ import { buildDownload, MAX_COL_WIDTH, MIN_COL_WIDTH, type DownloadOptions } fro
 import { outlineCells, wrappedLines } from "./excel";
 import { SummativeSession } from "./session";
 import { analyze, editTargets, passMarkFor, percents, remapFormula, shiftFormulaColumns, TOTAL_HEADERS, type Score } from "./summatives";
-import { fillOf, headers, makeXlsx, readXlsx, rowValues, type RowValues, value } from "./testing";
+import { fillOf, headers, inkOf, makeXlsx, readXlsx, rowValues, type RowValues, value } from "./testing";
 
 const HEADER = ["StudentID", "Last Name", "First Name", "Email",
   "Q3", "Q3 Pts", "Q1", "Q1 Pts", "Q2", "Q2 Pts", "Q2 EssayGraderFeedback", "Total"];
@@ -78,6 +78,48 @@ describe("colors and counts", () => {
     expect([7, 8, 9].map((r) => value(ws, r, 7))).toEqual([2, 0, 1]);
     expect(value(ws, 7, 5)).toBe("# of 2s (FP)"); // label in the first free visible column (ID)
     expect(value(ws, 7, 6)).toBeNull(); // answer column left blank
+  });
+
+  it("colors with Excel conditional formatting, in the classic fill-with-dark-text look", async () => {
+    const ws = await download(await sample());
+    // Q3 Pts (G), Q1 Pts (I), Q2 Pts (K): 2 green on dark green, 1 yellow on dark yellow, 0 red on dark red
+    expect(["G3", "I3", "K3"].map((c) => [fillOf(ws, c), inkOf(ws, c)])).toEqual(
+      [["C6EFCE", "006100"], ["FFEB9C", "9C5700"], ["FFC7CE", "9C0006"]]);
+    expect((ws.getCell("G3").fill as ExcelJS.FillPattern | undefined)?.pattern).not.toBe("solid"); // a rule, not painted on
+    // so it follows an edit made in Excel
+    ws.getCell("G3").value = 0;
+    expect([fillOf(ws, "G3"), inkOf(ws, "G3")]).toEqual(["FFC7CE", "9C0006"]);
+    // a blank score isn't colored (Excel treats a blank as 0), nor is the essay-marker row above the students
+    ws.getCell("I4").value = null;
+    expect([fillOf(ws, "I4"), fillOf(ws, "K2")]).toEqual([null, null]);
+    // the count rows keep fixed fills, with plain black text (only the scores get colored text)
+    expect([7, 8, 9].map((r) => [fillOf(ws, `G${r}`), inkOf(ws, `G${r}`)])).toEqual(
+      [["C6EFCE", null], ["FFEB9C", null], ["FFC7CE", null]]);
+    expect(ws.getCell("G7").font.bold).toBe(true);
+  });
+
+  it("colors the final score and Passed by rules that follow edits", async () => {
+    const ws = await download(await sample()); // pass mark 2: below 2 NP, 2 to 3 BP, above 3 FP
+    expect([fillOf(ws, "Q3"), fillOf(ws, "R3"), fillOf(ws, "Q4"), fillOf(ws, "R4")]).toEqual(["FFC7CE", "FFC7CE", "FFEB9C", "FFEB9C"]);
+    ws.getCell("Q3").value = 3.5;
+    ws.getCell("R3").value = "FP";
+    expect([fillOf(ws, "Q3"), inkOf(ws, "Q3"), fillOf(ws, "R3")]).toEqual(["C6EFCE", "006100", "C6EFCE"]);
+    ws.getCell("Q4").value = 2; // exactly the pass mark is BP
+    expect(fillOf(ws, "Q4")).toBe("FFEB9C");
+  });
+
+  it("replaces its own rules, not adds to them, when its own file is opened again", async () => {
+    const first = (await buildDownload(await sample())).data;
+    // the same file without its rules, to compare against
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(first);
+    wb.worksheets[0].removeConditionalFormatting(() => false); // keeps none
+    const stripped = new Uint8Array(await wb.xlsx.writeBuffer());
+    const refs = async (data: Uint8Array) => {
+      const ws = await readXlsx((await buildDownload(await SummativeSession.open("again.xlsx", data))).data);
+      return (ws as unknown as { conditionalFormattings: { ref: string }[] }).conditionalFormattings.map((c) => c.ref);
+    };
+    expect(await refs(first)).toEqual(await refs(stripped));
   });
 
   it("adds a point biserial row under the counts", async () => {

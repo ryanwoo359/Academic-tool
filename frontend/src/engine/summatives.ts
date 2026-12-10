@@ -39,11 +39,12 @@ const HIDEABLE_COLUMNS = new Set(["studentid", "lastname", "firstname", "email"]
 /** Columns that name a student in the change history, in this order. */
 const STUDENT_COLUMNS = ["studentid", "lastname", "firstname"];
 
-/** score -> label and Excel fill color. This is also the order of the count rows. */
-export const SCORES: Record<Score, { label: string; color: string }> = {
-  2: { label: "FP", color: "C6EFCE" },
-  1: { label: "BP", color: "FFEB9C" },
-  0: { label: "NP", color: "FFC7CE" },
+/** score -> label, and Excel's classic conditional-formatting look: "Green Fill with Dark Green
+ *  Text", "Yellow Fill with Dark Yellow Text", "Light Red Fill with Dark Red Text". */
+export const SCORES: Record<Score, { label: string; color: string; ink: string }> = {
+  2: { label: "FP", color: "C6EFCE", ink: "006100" },
+  1: { label: "BP", color: "FFEB9C", ink: "9C5700" },
+  0: { label: "NP", color: "FFC7CE", ink: "9C0006" },
 };
 export const SCORE_ORDER: Score[] = [2, 1, 0];
 

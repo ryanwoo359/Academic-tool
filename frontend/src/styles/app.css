@@ -5,6 +5,8 @@
 :root {
   /* score colors match the Excel file (always light, with dark text) */
   --fp: #c6efce; --bp: #ffeb9c; --np: #ffc7ce;
+  /* ...with Excel's classic dark text of the same color ("Green Fill with Dark Green Text" ...) */
+  --fp-ink: #006100; --bp-ink: #9c5700; --np-ink: #9c0006;
   --score-ink: #1b2230;
 
   --bg: #f5f6f8;
@@ -178,7 +180,38 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 .nav a:hover, .sidebar-toggle:hover { background: var(--surface-3); color: var(--ink); }
-.nav a.active { background: var(--brand-soft); color: var(--brand-text); }
+.nav a.active { color: var(--brand-text); }
+/* Switching pages: the current page's highlight is one box behind the links that slides to the
+   link you pick (Sidebar.tsx places it). */
+.nav-highlight {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border-radius: var(--radius-sm); background: var(--brand-soft);
+}
+.nav-highlight.moving { transition: transform .3s cubic-bezier(.2, .7, .2, 1), width .3s cubic-bezier(.2, .7, .2, 1), height .3s cubic-bezier(.2, .7, .2, 1); }
+.nav a { position: relative; z-index: 1; }
+.nav a.active:hover { background: none; } /* the highlight shows through */
+/* Summatives' own pages (Statistics) open under it, indented to its label along a guide line */
+.nav-group-head { position: relative; }
+.nav-group-head a { padding-right: 40px; transition: padding .22s var(--sidebar-ease); }
+.nav-group-toggle {
+  position: absolute; z-index: 2; top: 50%; right: 6px; translate: 0 -50%; display: grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
+  color: var(--muted); cursor: pointer; transition: opacity .16s ease .06s, background-color .12s, scale .12s;
+}
+.nav-group-toggle:hover { background: var(--surface-3); color: var(--ink); }
+.nav-group-toggle svg { width: 16px; height: 16px; rotate: -90deg; transition: rotate .2s var(--sidebar-ease); }
+.nav-group.open .nav-group-toggle svg { rotate: 0deg; }
+.nav-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s var(--sidebar-ease); }
+.nav-group.open .nav-sub { grid-template-rows: 1fr; }
+.nav-sub-items { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; }
+.nav-group.open .nav-sub-items { padding-top: 4px; }
+.nav-sub-items::before {
+  content: ""; position: absolute; left: 20px; top: 4px; bottom: 0; width: 1.5px; border-radius: 1px;
+  background: var(--line-strong); transition: opacity .16s ease .06s;
+}
+.nav-sub a { padding: 9px 11px 9px 41px; font-size: 13.5px; transition: padding .22s var(--sidebar-ease); }
+.nav-sub a svg { display: none; }
+.nav a.within { color: var(--brand-text); }
 .sidebar-toggle {
   width: 100%; justify-content: flex-start; background: none; border: 0; box-shadow: none; cursor: pointer; font-family: inherit; text-align: left;
 }
@@ -197,6 +230,11 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
   .sidebar-collapsed .sidebar-toggle span { opacity: 0; transition-delay: 0s; transition-duration: .1s; } /* fade out at once */
   .sidebar-collapsed .brand-name { transition: max-width .22s var(--sidebar-ease), margin .22s var(--sidebar-ease), opacity .1s ease; }
   .sidebar-collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+  /* slim strip: a sub-page shows its icon under Summatives' like any other link */
+  .sidebar-collapsed .nav-group-toggle, .sidebar-collapsed .nav-sub-items::before { opacity: 0; pointer-events: none; transition-delay: 0s; transition-duration: .1s; }
+  .sidebar-collapsed .nav-group-head a { padding-right: 11px; } /* no room kept for the hidden chevron */
+  .sidebar-collapsed .nav-sub a { padding: 12px 11px; font-size: 14px; } /* the same size as the other icons */
+  .sidebar-collapsed .nav-sub a svg { display: block; }
 
   /* Keeping the page smooth while the sidebar slides, however big the grid: the sidebar is its own
      layer over the page's left edge, so only it changes width frame by frame. The page takes its
@@ -225,7 +263,7 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
 @media (max-width: 720px) {
   .layout { flex-direction: column; }
   .sidebar {
-    width: auto; height: auto; position: static; flex-direction: row; align-items: center; gap: 12px;
+    width: auto; height: auto; position: relative; flex-direction: row; align-items: center; gap: 12px;
     border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 16px; overflow: visible;
   }
   .brand { height: auto; padding: 0; margin: 0; border: 0; }
@@ -236,6 +274,11 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
   .nav a { padding: 10px 11px; } /* the top bar keeps its compact links */
   .nav-bottom { margin: 0 0 0 auto; padding: 0; }
   .nav-bottom a span { display: none; }
+  /* top bar: Summatives' pages sit in the row like the others */
+  .nav-group, .nav-group-head, .nav-sub, .nav-sub-items { display: contents; }
+  .nav-group-toggle, .nav-sub-items::before { display: none; }
+  .nav-sub a { padding: 10px 11px; font-size: 14px; }
+  .nav-sub a svg { display: block; }
   main { padding: 20px 16px 40px; }
 }
 
@@ -320,6 +363,31 @@ form.upload { margin: 0; }
 .about-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .about-icon:has(.swatch) { display: flex; gap: 2px; padding: 0 6px; }
 .about-icon .swatch { width: 6px; height: 14px; }
+
+/* ---------- Statistics: overview cards for the whole exam ---------- */
+.stats-section { margin-top: 20px; }
+.stats-section h2 { margin: 0 0 10px; font-size: 15px; font-weight: 650; color: var(--heading); }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.stat-card {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.stat-label { color: var(--muted); font-size: 13px; font-weight: 550; }
+.stat-value { color: var(--ink); font-size: 28px; font-weight: 650; line-height: 1.15; letter-spacing: -.01em; }
+.stat-detail { color: var(--muted); font-size: 13px; }
+.stat-wide { grid-column: 1 / -1; gap: 12px; }
+.band-bar { display: flex; gap: 2px; height: 28px; }
+.band-part {
+  display: flex; align-items: center; justify-content: center; min-width: 34px; border-radius: 4px;
+  color: var(--score-ink); font-size: 12px; font-weight: 650; overflow: hidden;
+}
+.band-part.s2 { background: var(--fp); } .band-part.s1 { background: var(--bp); } .band-part.s0 { background: var(--np); }
+.band-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 13px; }
+.band-legend li { display: flex; align-items: center; gap: 8px; }
+.band-legend b { font-weight: 600; color: var(--ink); }
+.band-count { font-weight: 650; color: var(--ink); }
+.band-count::before { content: "·"; margin-right: 8px; color: var(--muted); font-weight: 400; }
+.stats-note { margin: 14px 2px 0; font-size: 13px; max-width: 80ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 
 /* ---------- Buttons + form controls ---------- */
@@ -397,6 +465,10 @@ select:hover { border-color: var(--faint); }
 .legend > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 550; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
 .swatch.s2 { background: var(--fp); } .swatch.s1 { background: var(--bp); } .swatch.s0 { background: var(--np); }
+/* score colors: the classic light fill with dark text of the same color, wherever a score shows */
+.score-chip.s2, .questions-bands .band.s2, .reader-score-buttons .s2, .cell-menu .s2 { color: var(--fp-ink); }
+.score-chip.s1, .questions-bands .band.s1, .reader-score-buttons .s1, .cell-menu .s1 { color: var(--bp-ink); }
+.score-chip.s0, .questions-bands .band.s0, .reader-score-buttons .s0, .cell-menu .s0 { color: var(--np-ink); }
 .legend .tip { margin-left: 4px; }
 
 /* ---------- Summatives: pop-overs (Change scores, History) and chips (pass mark, fixes) ---------- */

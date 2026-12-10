@@ -15,12 +15,11 @@ import { Grid } from "./Grid";
 import { HistoryPanel } from "./HistoryPanel";
 import { QuestionsPanel } from "./QuestionsPanel";
 import {
-  bands, bandsText, filterRows, lastRedoable, lastUndoable, orderRows, visibleColumns,
-  type Change, type Score, type QuestionStatus, type Rank, type SortKey,
+  BAND_MEANING, bands, bandsText, filterRows, lastRedoable, lastUndoable, orderRows, visibleColumns,
+  type Change, type QuestionStatus, type Rank, type SortKey,
 } from "./model";
 import "./grid.css";
 
-const BAND_MEANING: Record<Score, string> = { 0: "No Pass", 1: "Borderline Passing", 2: "Full Pass" };
 const SORTS: SortKey[] = ["original", "number", "mc_first", "essay_first"];
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘Z" : "Ctrl+Z";
 

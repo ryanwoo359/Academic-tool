@@ -39,4 +39,40 @@ export function allValues(ws: ExcelJS.Worksheet): CellValue[][] {
 
 export const headers = (ws: ExcelJS.Worksheet) => rowValues(ws, 1);
 
-export const fillOf = (ws: ExcelJS.Worksheet, address: string) => fillColor(ws.getCell(address));
+/** The conditional format Excel would apply to a cell, if any: the first rule (in priority order)
+ *  of a format covering it whose formula holds. Understands the formulas the app writes
+ *  (AND, ISNUMBER, comparisons), with the format's top-left cell standing for this cell. */
+function ruleFor(ws: ExcelJS.Worksheet, address: string): Partial<ExcelJS.Style> | null {
+  const cell = ws.getCell(address);
+  const value = cellValue(cell);
+  // ExcelJS keeps a sheet's conditional formats here (not in its types)
+  const formats = (ws as unknown as { conditionalFormattings?: ExcelJS.ConditionalFormattingOptions[] }).conditionalFormattings ?? [];
+  for (const cf of formats) {
+    const [from, to = from] = cf.ref.split(":");
+    const [a, b] = [ws.getCell(from), ws.getCell(to)];
+    if (cell.col < a.col || cell.col > b.col || +cell.row < +a.row || +cell.row > +b.row) continue;
+    for (const rule of [...cf.rules].sort((x, y) => x.priority - y.priority)) {
+      const formula = String((rule as { formulae?: unknown[] }).formulae?.[0] ?? "");
+      const js = formula
+        .split(from).join(JSON.stringify(value ?? null))
+        .replace(/(?<![<>])=/g, "===")
+        .replace(/AND\(/g, "and(").replace(/ISNUMBER\(/g, "isnum(");
+      const holds = new Function("and", "isnum", `return ${js};`)(
+        (...xs: boolean[]) => xs.every(Boolean), (x: unknown) => typeof x === "number");
+      if (holds) return rule.style ?? null;
+    }
+  }
+  return null;
+}
+
+/** The fill a cell shows in Excel ("C6EFCE"): from a conditional format, else its own fill. */
+export function fillOf(ws: ExcelJS.Worksheet, address: string): string | null {
+  const f = ruleFor(ws, address)?.fill as ExcelJS.FillPattern | undefined;
+  return f?.bgColor?.argb?.slice(-6).toUpperCase() ?? fillColor(ws.getCell(address));
+}
+
+/** The text color a cell shows in Excel ("006100"), the same way. */
+export function inkOf(ws: ExcelJS.Worksheet, address: string): string | null {
+  const color = ruleFor(ws, address)?.font?.color?.argb ?? ws.getCell(address).font?.color?.argb;
+  return color ? color.slice(-6).toUpperCase() : null;
+}

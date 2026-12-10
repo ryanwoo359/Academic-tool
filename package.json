@@ -1,7 +1,7 @@
 {
   "name": "ucsf-tool",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "scripts": {
     "dev": "vite --config frontend/vite.config.ts",
     "build:ui": "tsc -p frontend && vite build --config frontend/vite.config.ts",

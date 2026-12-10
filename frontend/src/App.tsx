@@ -8,6 +8,7 @@ import { cleanUpload, type FormativeResult } from "./engine/formatives";
 import { SummativeSession } from "./engine/session";
 import { FormativesPage } from "./formatives/FormativesPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { StatisticsPage } from "./summatives/StatisticsPage";
 import { SummativesPage } from "./summatives/SummativesPage";
 import { DEFAULT_VIEW, type SummativeView } from "./summatives/Workspace";
 
@@ -15,9 +16,12 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 export type Tool = "summatives" | "formatives";
 const ACCEPTS: Record<Tool, string[]> = { summatives: [".xlsx", ".xlsm"], formatives: [".xlsx", ".xlsm", ".csv"] };
 
+/** The tool a page's uploads and drops go to: Statistics shows the Summatives file. */
+const TOOL_OF: Record<Page, Tool | null> = { summatives: "summatives", statistics: "summatives", formatives: "formatives", settings: null };
+
 function pageFromHash(): Page {
   const h = location.hash.replace(/^#\/?/, "");
-  return h === "formatives" || h === "settings" ? h : "summatives";
+  return Object.prototype.hasOwnProperty.call(TOOL_OF, h) ? (h as Page) : "summatives";
 }
 
 /** Why a file can't be used by a tool, or null when it can. */
@@ -91,7 +95,7 @@ export function App() {
     const onOver = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault(); // without this the window would open the file itself
-      if (e.dataTransfer) e.dataTransfer.dropEffect = page === "settings" ? "none" : "copy";
+      if (e.dataTransfer) e.dataTransfer.dropEffect = TOOL_OF[page] ? "copy" : "none";
     };
     const onLeave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -104,7 +108,8 @@ export function App() {
       depth = 0;
       setDragging(false);
       const file = e.dataTransfer?.files[0];
-      if (file && page !== "settings") void openFile(page, file);
+      const tool = TOOL_OF[page];
+      if (file && tool) void openFile(tool, file);
     };
     document.addEventListener("dragenter", onEnter);
     document.addEventListener("dragover", onOver);
@@ -127,6 +132,8 @@ export function App() {
             <SummativesPage session={summative} onSession={setSummative} view={summativeView} onView={setSummativeView} busy={busy} error={errors.summatives}
                             accept={ACCEPTS.summatives.join(",")} onFile={(f) => void openFile("summatives", f)} />
           )}
+          {page === "statistics" && <StatisticsPage session={summative} busy={busy} error={errors.summatives} accept={ACCEPTS.summatives.join(",")}
+                                                    onFile={(f) => void openFile("summatives", f)} />}
           {page === "formatives" && (
             <FormativesPage result={formative} busy={busy} error={errors.formatives}
                             accept={ACCEPTS.formatives.join(",")} onFile={(f) => void openFile("formatives", f)} />
@@ -134,7 +141,7 @@ export function App() {
           {page === "settings" && <SettingsPage />}
         </main>
       </div>
-      {page !== "settings" && <div className="drop-overlay" aria-hidden="true"><div>Drop to upload</div></div>}
+      {TOOL_OF[page] && <div className="drop-overlay" aria-hidden="true"><div>Drop to upload</div></div>}
     </ToastProvider>
   );
 }

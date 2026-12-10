@@ -14,9 +14,10 @@ import {
 import { entryAction, entryQuestions, entryStatus, scoreLabel, timeText } from "./history";
 import type { SummativeSession } from "./session";
 import {
-  STATUS_SUFFIX, STATUS_SUFFIX_RE, columnOrder, counts, ID_HEADER, shiftFormulaColumns, type IdColumn, essayTextCols, finalBand,
+  BP_BAND, STATUS_SUFFIX, STATUS_SUFFIX_RE, columnOrder, counts, ID_HEADER, shiftFormulaColumns, type IdColumn, essayTextCols,
   parseCellKey, remapFormula, remapFormulaRows, rowOrder, SCORE_ORDER, SCORES, percents, PERCENT_ROW, POINT_BISERIAL_ROW,
-  studentInfo, SUMMARY_LABELS, TOTAL_HEADERS, TOTAL_KINDS, validRank, validSort, type Analysis, type Rank, type SortKey,
+  studentInfo, SUMMARY_LABELS, TOTAL_HEADERS, totalCol, validRank, validSort, type Analysis, type Rank,
+  type Score, type SortKey,
 } from "./summatives";
 import { display } from "./values";
 
@@ -32,6 +33,62 @@ export interface DownloadOptions {
 }
 
 export interface FileOut { name: string; data: Uint8Array }
+
+/** Excel's classic band look (light fill, dark text of the same color) as a cell or rule style. */
+function bandStyle(s: Score, forRule = false): Partial<ExcelJS.Style> {
+  const { color, ink } = SCORES[s];
+  // a conditional format's fill is its background color; a cell's is its foreground color
+  const fill: ExcelJS.FillPattern = forRule
+    ? { type: "pattern", pattern: "solid", bgColor: { argb: `FF${color}` } }
+    : solidFill(color);
+  return { fill, font: { color: { argb: `FF${ink}` } } };
+}
+
+/** A count cell under a Pts column: its band's fill (fixed: these aren't 2 / 1 / 0 values), with
+ *  the sheet's usual black text (only the scores themselves get the colored text). */
+function paintBand(cell: ExcelJS.Cell, s: Score): void {
+  restyle(cell, { fill: bandStyle(s).fill });
+}
+
+/** The conditional formats this app writes, recognized by their formulas, so a file made by the
+ *  app and opened again doesn't collect a second copy (or keep rules pointing at moved columns). */
+const OUR_RULE = /^(AND\(ISNUMBER\([A-Z]+\d+\),|[A-Z]+\d+="(FP|BP|NP)"$)/;
+const isOurs = (cf: ExcelJS.ConditionalFormattingOptions) =>
+  cf.rules.length > 0 && cf.rules.every((r) => "formulae" in r && OUR_RULE.test(String(r.formulae?.[0] ?? "")));
+
+/** Color the scores, final scores and Passed with Excel conditional formatting, so the colors
+ *  follow when someone edits the file: a Pts cell by its value (2 / 1 / 0), the final score by
+ *  its band around the pass mark, Passed by FP / BP / NP. One set of rules per run of student
+ *  rows (answer key rows in between are left alone). `colOf` gives a column's place now. */
+function addScoreRules(ws: Worksheet, a: Analysis, colOf: (src: number) => number): void {
+  ws.removeConditionalFormatting((cf: ExcelJS.ConditionalFormattingOptions) => !isOurs(cf)); // keeps what the filter accepts
+  const rows = [...a.finals.keys(), ...[...a.questions.values()].flatMap((q) => [...q.scores.keys()])];
+  const runs: [number, number][] = [];
+  for (const r of [...new Set(rows)].sort((x, y) => x - y)) {
+    const last = runs[runs.length - 1];
+    if (last && r === last[1] + 1) last[1] = r; else runs.push([r, r]);
+  }
+  const pass = a.passMark, top = a.passMark + BP_BAND;
+  const add = (src: number, test: Record<Score, (cell: string) => string>) => {
+    const letter = ws.getColumn(colOf(src)).letter;
+    for (const [first, last] of runs) {
+      const cell = `${letter}${first}`;
+      ws.addConditionalFormatting({
+        ref: `${cell}:${letter}${last}`,
+        rules: SCORE_ORDER.map((s, i) => ({ type: "expression", priority: i + 1, formulae: [test[s](cell)], style: bandStyle(s, true) })),
+      });
+    }
+  };
+  const isNum = (cell: string, check: string) => `AND(ISNUMBER(${cell}),${check})`;
+  const perScore = (test: (s: Score, cell: string) => string) =>
+    Object.fromEntries(SCORE_ORDER.map((s) => [s, (cell: string) => test(s, cell)])) as Record<Score, (cell: string) => string>;
+  const inBand: Record<Score, (c: string) => string> = {
+    2: (c) => isNum(c, `${c}>${top}`), 1: (c) => isNum(c, `${c}>=${pass},${c}<=${top}`), 0: (c) => isNum(c, `${c}<${pass}`),
+  };
+  a.questions.forEach((q) => { if (q.ptsCol !== null) add(q.ptsCol, perScore((s, c) => isNum(c, `${c}=${s}`))); });
+  add(totalCol(a, "final"), inBand);
+  add(totalCol(a, "passed"), perScore((s, c) => `${c}="${SCORES[s].label}"`));
+}
 
 /** Put what analyze() worked out into the uploaded sheet. */
 function writeAnalysis(ws: Worksheet, a: Analysis): void {
@@ -53,11 +110,8 @@ function writeAnalysis(ws: Worksheet, a: Analysis): void {
     cell.note = `Score changed by hand. Original: ${display(a.originals.get(key) ?? null) || "(blank)"}`;
   });
 
-  // every score colored
-  a.questions.forEach((q) => {
-    if (q.ptsCol === null) return;
-    q.scores.forEach((s, row) => restyle(ws.getCell(row, q.ptsCol as number), { fill: solidFill(SCORES[s].color) }));
-  });
+  // the scores, final scores and Passed are colored by conditional formatting (addScoreRules),
+  // once the columns and rows are in their final places
 
   // each student's totals, final score and its band (Passed: FP / BP / NP)
   TOTAL_HEADERS.forEach((name, i) => {
@@ -65,13 +119,9 @@ function writeAnalysis(ws: Worksheet, a: Analysis): void {
     cell.value = name;
     setBold(cell);
   });
-  a.finals.forEach((final, row) => {
-    a.totalCols.forEach((col, i) => {
-      const cell = ws.getCell(row, col);
-      cell.value = a.grid[row - 1][col - 1] as ExcelJS.CellValue;
-      if (TOTAL_KINDS[i] === "final" || TOTAL_KINDS[i] === "passed") restyle(cell, { fill: solidFill(SCORES[finalBand(final, a.passMark)].color) });
-    });
-  });
+  for (const row of a.finals.keys()) {
+    a.totalCols.forEach((col) => { ws.getCell(row, col).value = a.grid[row - 1][col - 1] as ExcelJS.CellValue; });
+  }
 
   // under every Pts column: the number of 2s / 1s / 0s, the same as percentages, then the point biserial
   if (a.labelCol) {
@@ -88,14 +138,15 @@ function writeAnalysis(ws: Worksheet, a: Analysis): void {
     SCORE_ORDER.forEach((s, i) => {
       const cell = ws.getCell(a.summaryStart + i, q.ptsCol as number);
       cell.value = c[s];
-      restyle(cell, { fill: solidFill(SCORES[s].color) });
+      paintBand(cell, s);
       setBold(cell);
     });
     const p = percents(c);
     SCORE_ORDER.forEach((s, i) => {
       const cell = ws.getCell(a.summaryStart + PERCENT_ROW + i, q.ptsCol as number);
       cell.value = p ? p[s] / 100 : null; // a real percentage (0.8 shown as 80%)
-      restyle(cell, { fill: solidFill(SCORES[s].color), numFmt: "0%" });
+      paintBand(cell, s);
+      restyle(cell, { numFmt: "0%" });
       setBold(cell);
     });
     const cell = ws.getCell(pbRow, q.ptsCol);
@@ -172,6 +223,8 @@ export async function buildWorkbook(session: SummativeSession, opts: DownloadOpt
   const order = columnOrder(a.questions, maxCol, validSort(opts.sort), a.emptyCols);
   if (order.some((src, i) => src !== i + 1)) reorderColumns(ws, order);
   reorderRows(ws, rowOrder(a.finals, validRank(opts.rank)));
+  const newCol = new Map(order.map((src, i) => [src, i + 1]));
+  addScoreRules(ws, a, (src) => newCol.get(src) ?? src);
 
   // Outline every cell: the students (with the header) and the count rows below them.
   // Excel hides its gridlines on colored cells and doesn't print them, so borders are used.

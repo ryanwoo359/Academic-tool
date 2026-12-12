@@ -20,7 +20,8 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
   );
 }
 
-/** Students in each final score band: one tall bar split FP / BP / NP, with a legend. */
+/** Students in each final score band: one tall bar split FP / BP / NP, and the count
+ *  in each below it (also the bar's legend, in the same order). */
 function BandBreakdown({ stats, pass }: { stats: ExamStats; pass: Parameters<typeof bands>[0] }) {
   const rule = Object.fromEntries(bands(pass).map((b) => [b.score, b.relation === "=" ? b.value : `${b.relation} ${b.value}`])) as Record<Score, string>;
   const parts = SCORES.map((s) => ({
@@ -40,12 +41,12 @@ function BandBreakdown({ stats, pass }: { stats: ExamStats; pass: Parameters<typ
           </div>
         ))}
       </div>
-      <ul className="band-legend">
+      <ul className="band-groups">
         {parts.map((p) => (
-          <li key={p.score}>
-            <i className={`swatch s${p.score}`} />
-            <span><b>{p.name}</b> <span className="muted">final {rule[p.score]}</span></span>
-            <span className="band-count">{p.count}</span>
+          <li key={p.score} className={`band-group s${p.score}`}>
+            <span className="band-name"><i className={`swatch s${p.score}`} />{p.name}</span>
+            <span className="band-count">{p.count} <span>{p.count === 1 ? "student" : "students"}</span></span>
+            <span className="stat-detail">{statPercent(p.share)} of the class · final {rule[p.score]}</span>
           </li>
         ))}
       </ul>

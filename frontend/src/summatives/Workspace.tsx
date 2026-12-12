@@ -157,8 +157,8 @@ export function Workspace({ session, onSession, view, onView }: {
           {(hasInfo || hasEssayText) && (
             <Popover className={`tool-btn menu-btn${hiddenCount ? " active" : ""}`} panelClass="hide-panel" caret
                      label={hiddenCount ? `Hidden columns (${hiddenCount})` : "Hide columns"}
-                     hint="Hide student info or essay text, on screen and in the downloaded file"
                      button={<><Icon name="hide" />{hiddenCount > 0 && <span className="count">{hiddenCount}</span>}</>}>
+              <div className="popover-title">Hide Information</div>
               {hasInfo && (
                 <label className="switch" title={`Hides ${infoNames}`}>
                   <input type="checkbox" checked={hideInfo} onChange={(e) => setHideInfo(e.target.checked)} />
@@ -174,7 +174,7 @@ export function Workspace({ session, onSession, view, onView }: {
             </Popover>
           )}
           <Popover className="tool-btn edit-btn" panelClass="change-panel" caret
-                   label="Change scores" hint="One question's score for everyone, or for everyone who gave an answer"
+                   label="Change scores"
                    button={<Icon name="edit" />}>
             <div className="popover-title">Change scores</div>
             <ChangeBar state={state} sort={sort} onApply={send} />
@@ -184,8 +184,7 @@ export function Workspace({ session, onSession, view, onView }: {
                         onRedo={(n) => send({ mode: "redo_entry", entry: n })}
                         download={<DownloadButton secondary label="Download history" make={() => historyDownload(session, { anonymous })}
                                                   title="A separate Excel file listing every change made to the scores" />} />
-          <DownloadButton iconOnly label="Download Excel" make={() => buildDownload(session, { sort, rank, hideInfo, hideEssay })}
-                          title="The sheet as shown: same question sort, student order and hidden columns" />
+          <DownloadButton label="Download" make={() => buildDownload(session, { sort, rank, hideInfo, hideEssay })} />
         </div>
       </div>
 

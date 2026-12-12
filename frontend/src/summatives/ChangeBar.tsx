@@ -55,16 +55,17 @@ export function ChangeBar({ state, sort, onApply }: {
           {byAnswer ? "Students who answered…" : "Students who answered… (essay / no answers)"}
         </option>
       </select>
-      {useAnswer && (
-        <>
+      {/* the Answer row slides open when "Students who answered…" is picked, so the window grows smoothly */}
+      <div className={`change-reveal${useAnswer ? " open" : ""}`}>
+        <div className="change-row">
           <label htmlFor="changeAnswer">Answer</label>
-          <select id="changeAnswer" className="answer-select" value={answer} onChange={(e) => setAnswer(e.target.value)}>
+          <select id="changeAnswer" className="answer-select" value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={!useAnswer}>
             {q.answers.map(([a, n]) => (
               <option key={a} value={a}>{(a.length > 60 ? a.slice(0, 57) + "…" : a) + `  (${n})`}</option>
             ))}
           </select>
-        </>
-      )}
+        </div>
+      </div>
       <div className="change-actions">
         <small className="muted">Affects {affected} student{affected === 1 ? "" : "s"}</small>
         <button type="submit">Apply</button>

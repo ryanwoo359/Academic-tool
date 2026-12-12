@@ -23,7 +23,7 @@ export function QuestionsPanel({ state, sort, onStatus }: {
 
   return (
     <Popover className="tool-btn edit-btn questions-btn" panelClass="questions-panel" caret
-             label="Bonus / omit" hint="Make questions bonus questions, or leave them out of the score"
+             label="Bonus / omit"
              button={<><Icon name="star" />{summary && <span className="count">{summary}</span>}</>}>
       <div className="popover-title">Bonus and omitted questions</div>
       <p className="muted questions-help">

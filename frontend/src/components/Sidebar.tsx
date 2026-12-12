@@ -14,7 +14,7 @@ function NavLink({ page, label, href, current, within = false, hidden = false }:
 }) {
   const active = page === current;
   return (
-    <a href={href} data-tab={page} title={label} tabIndex={hidden ? -1 : undefined} aria-current={active ? "page" : undefined}
+    <a href={href} data-tab={page} data-tip={label} tabIndex={hidden ? -1 : undefined} aria-current={active ? "page" : undefined}
        className={active ? "active" : within ? "within" : undefined}>
       <Icon name={page} />
       <span>{label}</span>
@@ -40,6 +40,19 @@ export function Sidebar({ current }: { current: Page }) {
     window.clearTimeout(slideEnd.current);
     slideEnd.current = window.setTimeout(() => root.classList.remove("sidebar-sliding"), 300); // the slide is 220 ms
   }, [collapsed]);
+
+  // Collapsed, each icon's name shows beside it at once when pointed at or reached with the
+  // keyboard (a browser tooltip would only come after the system's delay). It's fixed to the
+  // window so the sidebar's edge doesn't clip it.
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => setTip(null), [collapsed]);
+  const showTip = (e: { target: EventTarget }) => {
+    const el = (e.target as Element).closest<HTMLElement>("[data-tip]");
+    if (!el || !collapsed || !matchMedia("(min-width: 721px)").matches) return setTip(null); // the top bar shows the names
+    const r = el.getBoundingClientRect();
+    setTip({ text: el.dataset.tip ?? "", x: r.right + 10, y: r.top + r.height / 2 });
+  };
+  const hideTip = () => setTip(null);
 
   // Summatives' group of pages opens and closes (remembered), and opens by itself when you go
   // to one of its pages. While it's closed the parent link stands for them.
@@ -75,7 +88,8 @@ export function Sidebar({ current }: { current: Page }) {
   }, [target]);
 
   return (
-    <aside className="sidebar" id="sidebar" ref={aside}>
+    <aside className="sidebar" id="sidebar" ref={aside} onPointerOver={showTip} onPointerLeave={hideTip} onFocus={showTip} onBlur={hideTip}>
+      {tip && <span className="nav-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
       {box && (
         <span aria-hidden="true" className={`nav-highlight${box.moving ? " moving" : ""}`}
               style={{ transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h }} />
@@ -110,8 +124,8 @@ export function Sidebar({ current }: { current: Page }) {
       </nav>
 
       <button type="button" className="sidebar-toggle" aria-controls="sidebar" aria-expanded={!collapsed}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((c) => !c)}>
-        <Icon name="collapse" />
+              data-tip="Expand sidebar" onClick={() => setCollapsed((c) => !c)}>
+        <Icon name="sidebar" />
         <span>{collapsed ? "Expand" : "Collapse"}</span>
       </button>
     </aside>

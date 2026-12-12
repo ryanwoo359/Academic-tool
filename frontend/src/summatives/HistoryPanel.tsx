@@ -102,7 +102,7 @@ export function HistoryPanel({ history, onUndo, onRedo, download }: {
 
   return (
     <Popover className="tool-btn" panelClass="history-body" caret
-             label={`Change history (${n} ${n === 1 ? "entry" : "entries"})`} hint="Every change to the scores; undo any one of them"
+             label={`Change history (${n} ${n === 1 ? "entry" : "entries"})`}
              button={<><Icon name="clock" /><span className="count">{n}</span></>}>
       <div className="history-top">
         <div>

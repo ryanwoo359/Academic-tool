@@ -183,6 +183,12 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
 .nav a.active { color: var(--brand-text); }
 /* Switching pages: the current page's highlight is one box behind the links that slides to the
    link you pick (Sidebar.tsx places it). */
+/* the collapsed sidebar's names: shown at once beside the icon (Sidebar.tsx places them) */
+.nav-tip {
+  position: fixed; z-index: 50; translate: 0 -50%; pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; border-radius: var(--radius-sm); background: var(--heading); color: var(--surface);
+  box-shadow: var(--shadow-lg); font-size: 12.5px; font-weight: 550;
+}
 .nav-highlight {
   position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
   border-radius: var(--radius-sm); background: var(--brand-soft);
@@ -215,7 +221,7 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
 .sidebar-toggle {
   width: 100%; justify-content: flex-start; background: none; border: 0; box-shadow: none; cursor: pointer; font-family: inherit; text-align: left;
 }
-.sidebar-toggle svg { transition: transform .22s var(--sidebar-ease); }
+.sidebar-toggle .sidebar-arrow { transform-box: fill-box; transform-origin: center; transition: transform .22s var(--sidebar-ease); }
 
 /* Settings link, pinned to the bottom of the sidebar */
 .nav-bottom { margin-top: auto; padding-top: 12px; }
@@ -229,7 +235,7 @@ main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
   .sidebar-collapsed .nav a span,
   .sidebar-collapsed .sidebar-toggle span { opacity: 0; transition-delay: 0s; transition-duration: .1s; } /* fade out at once */
   .sidebar-collapsed .brand-name { transition: max-width .22s var(--sidebar-ease), margin .22s var(--sidebar-ease), opacity .1s ease; }
-  .sidebar-collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+  .sidebar-collapsed .sidebar-toggle .sidebar-arrow { transform: rotate(180deg); } /* points out: "open the sidebar" */
   /* slim strip: a sub-page shows its icon under Summatives' like any other link */
   .sidebar-collapsed .nav-group-toggle, .sidebar-collapsed .nav-sub-items::before { opacity: 0; pointer-events: none; transition-delay: 0s; transition-duration: .1s; }
   .sidebar-collapsed .nav-group-head a { padding-right: 11px; } /* no room kept for the hidden chevron */
@@ -376,17 +382,29 @@ form.upload { margin: 0; }
 .stat-value { color: var(--ink); font-size: 28px; font-weight: 650; line-height: 1.15; letter-spacing: -.01em; }
 .stat-detail { color: var(--muted); font-size: 13px; }
 .stat-wide { grid-column: 1 / -1; gap: 12px; }
+/* the cards rise into place one after another when the page opens (ease-out: fast, then settling) */
+.stat-grid > .stat-card { animation: stat-in .7s cubic-bezier(.16, 1, .3, 1) backwards; }
+.stat-grid > .stat-card:nth-child(2) { animation-delay: 80ms; }
+.stat-grid > .stat-card:nth-child(3) { animation-delay: 160ms; }
+.stat-grid > .stat-card:nth-child(4) { animation-delay: 240ms; }
+.stat-grid > .stat-card:nth-child(5) { animation-delay: 320ms; }
+@keyframes stat-in { from { opacity: 0; transform: translateY(10px); } }
+[data-reduce-motion] .stat-grid > .stat-card { animation: none; }
 .band-bar { display: flex; gap: 2px; height: 28px; }
 .band-part {
   display: flex; align-items: center; justify-content: center; min-width: 34px; border-radius: 4px;
   color: var(--score-ink); font-size: 12px; font-weight: 650; overflow: hidden;
 }
 .band-part.s2 { background: var(--fp); } .band-part.s1 { background: var(--bp); } .band-part.s0 { background: var(--np); }
-.band-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 13px; }
-.band-legend li { display: flex; align-items: center; gap: 8px; }
-.band-legend b { font-weight: 600; color: var(--ink); }
-.band-count { font-weight: 650; color: var(--ink); }
-.band-count::before { content: "·"; margin-right: 8px; color: var(--muted); font-weight: 400; }
+.band-groups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 900px) { .band-groups { grid-template-columns: 1fr; } } /* stacked, so the counts stay in line */
+.band-group {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.band-name { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.band-count { color: var(--ink); font-size: 24px; font-weight: 650; line-height: 1.15; }
+.band-count span { color: var(--muted); font-size: 14px; font-weight: 500; }
 .stats-note { margin: 14px 2px 0; font-size: 13px; max-width: 80ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 
@@ -505,11 +523,12 @@ select:hover { border-color: var(--faint); }
 /* when the buttons share the row, their panels open across the toolbar */
 .toolbar.size-narrow .actions .popover, .toolbar.size-tiny .actions .popover { position: static; }
 .toolbar.size-narrow .actions .popover-panel, .toolbar.size-tiny .actions .popover-panel { left: 0; right: 0; width: auto; }
+.hide-panel .popover-title { margin-bottom: 0; } /* the panel's gap spaces it */
 .hide-panel { display: flex; flex-direction: column; gap: 10px; width: max-content; max-width: min(420px, calc(100vw - 32px)); }
 @media (max-width: 1500px) { .legend .keys-tip { display: none; } } /* keeps the status line on one row */
 .toolbar-group.actions { margin-left: auto; gap: 8px; } /* stays on the right when the toolbar wraps */
-/* icon-only toolbar buttons: the name is in a tooltip */
-.workspace .toolbar .btn.icon-only, .workspace .toolbar .tool-btn { padding: 6px 10px; }
+/* icon-only toolbar buttons */
+.workspace .toolbar .tool-btn { padding: 6px 10px; }
 .tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tool-btn .count {
   min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--surface-3); color: var(--muted);
@@ -520,12 +539,29 @@ select:hover { border-color: var(--faint); }
   background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg);
   white-space: normal; text-align: left; font-weight: 400;
 }
-.popover-panel.align-right { right: 0; }
-.popover-panel.align-left { left: 0; }
+.popover-panel.align-right { right: 0; transform-origin: top right; }
+.popover-panel.align-left { left: 0; transform-origin: top left; }
+/* opening: the panel drops out of its button, growing from the corner by it */
+.popover-panel { animation: panel-in .2s cubic-bezier(.2, .7, .2, 1); }
+@keyframes panel-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+/* closing: the same motion backwards, a little quicker; it can't be clicked on its way out */
+.popover-panel.closing { animation: panel-out .14s ease-in forwards; pointer-events: none; }
+@keyframes panel-out { to { opacity: 0; transform: translateY(-6px) scale(.97); } }
+[data-reduce-motion] .popover-panel { animation: none; }
 .popover-title { font-weight: 650; margin-bottom: 10px; }
 
 .change-panel { width: min(360px, calc(100vw - 32px)); }
-.change-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.change-form { --label-w: 4.6em; display: grid; grid-template-columns: var(--label-w) minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+/* the Answer row: closed it takes no room (its margin cancels the row gap above it) */
+.change-reveal {
+  grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; margin-top: -8px; opacity: 0;
+  transition: grid-template-rows .26s cubic-bezier(.2, .7, .2, 1), margin-top .26s cubic-bezier(.2, .7, .2, 1), opacity .18s ease;
+}
+.change-reveal.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; transition-delay: 0s, 0s, .06s; }
+.change-row {
+  display: grid; grid-template-columns: var(--label-w) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 0; overflow: hidden;
+  padding: 4px; margin: -4px; /* room for the focus ring, which the clipping would cut off */
+}
 .change-form label { color: var(--muted); font-weight: 550; font-size: 13px; }
 .change-form select { width: 100%; }
 .change-actions { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; }
@@ -861,24 +897,3 @@ table.formative tbody tr:hover td:first-child { background: var(--row-hover); }
 
 /* Reduce motion (Settings): set on <html> by applyMotion in desktop.ts, from the user's choice or the computer's. */
 [data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after { transition: none !important; animation-duration: 2s !important; }
-
-/* ---------- Tooltips: the name of an icon-only button (components/Tooltip.tsx) ---------- */
-.tooltip-anchor { position: relative; display: inline-flex; }
-.tooltip {
-  position: absolute; top: calc(100% + 8px); z-index: 40; width: max-content; max-width: min(240px, calc(100vw - 16px));
-  translate: var(--tip-shift, 0px) 0; /* set by Tooltip.tsx to keep it inside the window */
-  padding: 6px 10px; border-radius: var(--radius-sm); background: var(--heading); color: var(--surface);
-  box-shadow: var(--shadow-lg); font-size: 12.5px; line-height: 1.4; font-weight: 400; text-align: left; white-space: normal;
-  pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s;
-}
-.tooltip b { display: block; font-weight: 650; }
-.tooltip span { display: block; margin-top: 2px; opacity: .85; }
-.tooltip.align-left { left: 0; }
-.tooltip.align-right { right: 0; }
-.tooltip.align-center { left: 50%; transform: translateX(-50%); }
-/* after a moment when pointed at; at once when reached with the keyboard */
-.tooltip-anchor:hover > .tooltip { opacity: 1; visibility: visible; transition-delay: .3s; }
-.tooltip-anchor:has(:focus-visible) > .tooltip { opacity: 1; visibility: visible; }
-.popover.open .tooltip { display: none; } /* not over its own open panel */
-/* one at a time: pointing at a button hides the tooltip of another that still has keyboard focus */
-body:has(.tooltip-anchor:hover) .tooltip-anchor:not(:hover) > .tooltip { opacity: 0; visibility: hidden; }

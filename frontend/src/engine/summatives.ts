@@ -33,6 +33,8 @@ const ANSWER_HEADER = /^\s*Q\s*(\d+)\s*$/i;
 const FEEDBACK_HEADER = /^\s*Q\s*(\d+)\s*Essay\s*Grader\s*Feedback\s*$/i;
 const ANSWER_KEY = /answer\s*key/i;
 const ESSAY_MARKER = /^\s*n\s*\/?\s*a\s*[-–—:]?\s*essay\s*$/i;
+/** "N/A - Essay": the marker under an essay question's columns (the row under the header), not an answer. */
+export const isEssayMarker = (text: string) => ESSAY_MARKER.test(text);
 
 /** Student-info columns that can be hidden (compared with normalizeHeader). */
 const HIDEABLE_COLUMNS = new Set(["studentid", "lastname", "firstname", "email"]);

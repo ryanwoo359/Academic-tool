@@ -9,7 +9,7 @@ import { formatValue, SCORE_LABEL, SCORES, type Column, type Row, type Score } f
 
 export function EssayReader({ q, row, textCols, ptsCol, who, position, total, edited, original, onScore, onMove, onClose, onKeyDown }: {
   q: number;
-  row: Row;
+  row: Row; // a student (the reader never shows an answer key row)
   textCols: Column[]; // the question's text columns on screen (answer, feedback...)
   ptsCol: Column | undefined;
   who: string; // the student's name, or "ID 3" while student info is hidden
@@ -23,7 +23,7 @@ export function EssayReader({ q, row, textCols, ptsCol, who, position, total, ed
   onKeyDown: (e: ReactKeyboardEvent) => void;
 }) {
   const current = ptsCol ? formatValue(row.cells[ptsCol.col - 1]) : "";
-  const canScore = !!ptsCol && !row.key;
+  const canScore = !!ptsCol;
   // buttons keep the keyboard on the grid, so ↑ / ↓ / 2 / 1 / 0 keep working after a click
   const keepFocus = (e: ReactMouseEvent) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); };
 
@@ -34,8 +34,8 @@ export function EssayReader({ q, row, textCols, ptsCol, who, position, total, ed
         <div className="reader-title">
           <span className="tag essay">Essay</span>
           <b>Q{q}</b>
-          {/* the student's name is on their grade card; rows with no card still say whose answer it is */}
-          {(row.key || !canScore) && <span className="reader-who">{row.key ? "Answer key" : who}</span>}
+          {/* the student's name is on their grade card; with no card the title says whose answer it is */}
+          {!canScore && <span className="reader-who">{who}</span>}
         </div>
         <button type="button" className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close the essay reader">
           <Icon name="close" />

@@ -13,7 +13,7 @@ import {
   type Change, type Column, type Rank, type Row, type Score, type State,
 } from "./model";
 import { EssayReader } from "./EssayReader";
-import { PERCENT_ROW, POINT_BISERIAL_LABEL, SUMMARY_LABELS } from "../engine/summatives";
+import { isEssayMarker, PERCENT_ROW, POINT_BISERIAL_LABEL, SUMMARY_LABELS } from "../engine/summatives";
 
 const COLOR: Record<Score, string> = { 2: "var(--fp)", 1: "var(--bp)", 0: "var(--np)" };
 const INK: Record<Score, string> = { 2: "var(--fp-ink)", 1: "var(--bp-ink)", 0: "var(--np-ink)" }; // Excel's classic dark text
@@ -209,8 +209,12 @@ export function Grid({ state, columns, rows, rank, onRank, onChange, anonymous =
   const edited = useMemo(() => new Map(state.overrides.map((o) => [cellKey(o.row, o.col), o.original])), [state]);
   const selEdited = !!(sel && edited.has(cellKey(sel.row, sel.col)));
 
-  // the essay reader: the selected essay text cell, its question's text columns and Pts column
-  const readerOpen = reading && !!selCol?.essayText && !!selRow;
+  // the essay reader: the selected essay text cell, its question's text columns and Pts column.
+  // It's for students' answers only: the row under the header (an answer key, or the
+  // "N/A - Essay" marker) is never shown in it, and its Previous / Next (↑ / ↓) step over it.
+  const isAnswer = useCallback((r: Row, col: number) => !r.key && !isEssayMarker(formatValue(r.cells[col - 1])), []);
+  const readerOpen = reading && !!selCol?.essayText && !!selRow && isAnswer(selRow, selCol.col);
+  const students = useMemo(() => (selCol?.essayText ? rows.filter((r) => isAnswer(r, selCol.col)) : rows), [rows, selCol, isAnswer]);
   const readerQ = readerOpen ? (selCol!.q as number) : null;
   const readerPts = readerQ === null ? undefined : columns.find((c) => c.q === readerQ && c.role === "pts");
   const readerKey = readerPts && sel ? cellKey(sel.row, readerPts.col) : "";
@@ -252,12 +256,13 @@ export function Grid({ state, columns, rows, rank, onRank, onChange, anonymous =
   };
 
   const move = (dRow: number, dCol: number) => {
-    if (!rows.length || !columns.length) return;
-    const ri = sel ? rows.findIndex((r) => r.row === sel.row) : -1;
+    const list = readerOpen && dRow ? students : rows; // the reader goes from student to student
+    if (!list.length || !columns.length) return;
+    const ri = sel ? list.findIndex((r) => r.row === sel.row) : -1;
     const ci = sel ? columns.findIndex((c) => c.col === sel.col) : -1;
-    const nr = Math.max(0, Math.min(rows.length - 1, (ri < 0 ? 0 : ri) + dRow));
+    const nr = Math.max(0, Math.min(list.length - 1, (ri < 0 ? 0 : ri) + dRow));
     const nc = Math.max(0, Math.min(columns.length - 1, (ci < 0 ? 0 : ci) + dCol));
-    setSel({ row: rows[nr].row, col: columns[nc].col });
+    setSel({ row: list[nr].row, col: columns[nc].col });
     setMenuOpen(false);
     if (!columns[nc].essayText) setReading(false); // leaving the essay column closes the reader
   };
@@ -278,7 +283,7 @@ export function Grid({ state, columns, rows, rank, onRank, onChange, anonymous =
     if (k === "0" || k === "1" || k === "2") { e.preventDefault(); setScore(Number(k) as Score, true); return; }
     if (k === "Delete" || k === "Backspace") { e.preventDefault(); setScore("original", false); return; }
     if ((k === "Enter" || k === " ") && selEditable) { e.preventDefault(); setMenuOpen((o) => !o); }
-    if ((k === "Enter" || k === " ") && selCol?.essayText) { e.preventDefault(); setReading((o) => !o); }
+    if ((k === "Enter" || k === " ") && selCol?.essayText && selRow && isAnswer(selRow, selCol.col)) { e.preventDefault(); setReading((o) => !o); }
   };
 
   const onMouseDown = (e: ReactMouseEvent) => {
@@ -290,7 +295,9 @@ export function Grid({ state, columns, rows, rank, onRank, onChange, anonymous =
     const same = sel && sel.row === cell.row && sel.col === cell.col;
     setSel(cell);
     setMenuOpen(td.classList.contains("pts-edit") ? !(same && menuOpen) : false);
-    setReading(td.classList.contains("essay-text")); // an essay answer opens the reader; any other cell closes it
+    // a student's essay answer opens the reader; any other cell (an answer key's too) closes it
+    const row = rowById.get(cell.row);
+    setReading(td.classList.contains("essay-text") && !!row && isAnswer(row, cell.col));
   };
 
   const who = !sel ? "" : anonymous ? (selRow?.id ? `ID ${selRow.id}` : `Row ${sel.row}`) : selRow?.name || `row ${sel.row}`;
@@ -322,7 +329,7 @@ export function Grid({ state, columns, rows, rank, onRank, onChange, anonymous =
       {readerOpen && selRow && readerQ !== null && (
         <EssayReader q={readerQ} row={selRow} who={who}
                      textCols={columns.filter((c) => c.q === readerQ && c.essayText)} ptsCol={readerPts}
-                     position={rows.findIndex((r) => r.row === selRow.row) + 1} total={rows.length}
+                     position={students.findIndex((r) => r.row === selRow.row) + 1} total={students.length}
                      edited={edited.has(readerKey)} original={edited.get(readerKey)}
                      onScore={(s) => setScore(s, false)}
                      onMove={(d) => { move(d, 0); scroller.current?.focus({ preventScroll: true }); }}

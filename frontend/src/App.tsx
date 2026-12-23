@@ -73,7 +73,7 @@ export function App() {
     }
   }, [busy]);
 
-  const loaded = (page === "summatives" && !!summative) || (page === "formatives" && !!formative);
+  const loaded = (page === "summatives" && (!!summative || busy)) || (page === "formatives" && !!formative); // busy: the outline fills the window too
   // The page-wide states the stylesheet uses: a sheet fills the window, a file is being dragged / read.
   useEffect(() => {
     const body = document.body.classList;

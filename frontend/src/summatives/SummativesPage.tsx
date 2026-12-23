@@ -1,9 +1,29 @@
 // Summatives: upload a sheet of "Q# Pts" scores, then work on it in the live grid.
+import { useEffect, useRef, useState } from "react";
+
 import { CompactUpload, Dropzone } from "../components/Upload";
 import { Icon } from "../components/icons";
 import { Alert, PageHead } from "../components/ui";
 import type { SummativeSession } from "../engine/session";
+import { SummativeSkeleton } from "./Skeleton";
 import { Workspace, type SummativeView } from "./Workspace";
+
+/** Sheets with more cells than this take a moment to draw: the page shows its outline first. */
+const BIG_SHEET = 3000;
+
+/** False for the first moment a big sheet is on the page, so the outline is drawn before the
+ *  grid's cells are built (coming back to Summatives builds them again). */
+function useReady(session: SummativeSession | null): boolean {
+  const big = !!session && session.analysis.grid.length * session.analysis.maxCol > BIG_SHEET;
+  const [ready, setReady] = useState(!big);
+  useEffect(() => {
+    if (ready) return;
+    let t = 0;
+    const f = requestAnimationFrame(() => { t = window.setTimeout(() => setReady(true), 0); }); // after the outline is on screen
+    return () => { cancelAnimationFrame(f); clearTimeout(t); };
+  }, [ready]);
+  return ready;
+}
 
 function About() {
   return (
@@ -40,15 +60,23 @@ export function SummativesPage({ session, onSession, view, onView, busy, error, 
   accept: string;
   onFile: (file: File) => void;
 }) {
+  const ready = useReady(session);
+  const loading = busy || (!!session && !ready);
+  // after the outline, the sheet fades in where it was (app.css: .workspace.reveal)
+  const outlineShown = useRef(false);
+  if (loading) outlineShown.current = true;
   return (
     <>
       <PageHead title="Summatives"
                 intro={session ? undefined : <>Color-code and count <b>Q# Pts</b> scores, total each student's final score, and adjust scores by hand.</>}>
         {session && <CompactUpload accept={accept} busy={busy} onFile={onFile} name={session.sourceName} />}
       </PageHead>
-      {!session && <Dropzone accept={accept} busy={busy} onFile={onFile} hint="Excel (.xlsx, .xlsm)" busyLabel="Analyzing…" />}
+      {!session && !busy && <Dropzone accept={accept} busy={busy} onFile={onFile} hint="Excel (.xlsx, .xlsm)" busyLabel="Analyzing…" />}
       {error && <Alert>{error}</Alert>}
-      {session ? <Workspace key={session.id} session={session} onSession={onSession} view={view} onView={onView} /> : <About />}
+      {busy ? <SummativeSkeleton label="Analyzing the file…" />
+        : session ? (ready ? <Workspace key={session.id} session={session} onSession={onSession} view={view} onView={onView} reveal={outlineShown.current} />
+                           : <SummativeSkeleton />)
+        : <About />}
     </>
   );
 }

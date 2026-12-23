@@ -7,13 +7,14 @@ import { Icon } from "../components/icons";
 import { Popover } from "../components/Popover";
 import { useToast } from "../components/ui";
 import { DownloadButton } from "../components/DownloadButton";
-import { readSetting, writeSetting } from "../desktop";
+import { motionReduced, readSetting, writeSetting } from "../desktop";
 import { buildDownload, historyDownload } from "../engine/download";
 import type { SummativeSession } from "../engine/session";
 import { ChangeBar } from "./ChangeBar";
 import { Grid } from "./Grid";
 import { HistoryPanel } from "./HistoryPanel";
 import { QuestionsPanel } from "./QuestionsPanel";
+import { SummativeSkeleton } from "./Skeleton";
 import {
   BAND_MEANING, bands, bandsText, filterRows, lastRedoable, lastUndoable, orderRows, visibleColumns,
   type Change, type QuestionStatus, type Rank, type SortKey,
@@ -45,13 +46,28 @@ function useToolbarSize(ref: RefObject<HTMLElement>): ToolbarSize {
   return size;
 }
 
+/** After the loading outline: it stays over the sheet while the sheet is first drawn (a big one
+ *  takes a moment), then fades away to show it. "leaving" once the sheet is on screen. */
+function useOutlineCover(reveal: boolean): "on" | "leaving" | "off" {
+  const [phase, setPhase] = useState<"on" | "leaving" | "off">(reveal && !motionReduced() ? "on" : "off");
+  useEffect(() => {
+    if (phase !== "on") return;
+    let t = 0;
+    const f = requestAnimationFrame(() => { t = window.setTimeout(() => setPhase("leaving"), 0); }); // after the sheet's first frame
+    return () => { cancelAnimationFrame(f); clearTimeout(t); };
+  }, [phase]);
+  useEffect(() => { if (phase === "leaving") { const t = window.setTimeout(() => setPhase("off"), 450); return () => clearTimeout(t); } }, [phase]);
+  return phase;
+}
+
 /** How the sheet is arranged: question sort and student order. Kept by the app (App.tsx), so it
  *  stays the same while you visit other tabs; a new upload starts from the original order. */
 export interface SummativeView { sort: SortKey; rank: Rank }
 export const DEFAULT_VIEW: SummativeView = { sort: "original", rank: "original" };
 
-export function Workspace({ session, onSession, view, onView }: {
+export function Workspace({ session, onSession, view, onView, reveal = false }: {
   session: SummativeSession;
+  reveal?: boolean; // fade in, taking over from the loading outline
   onSession: (s: SummativeSession) => void;
   view: SummativeView;
   onView: (v: SummativeView) => void;
@@ -132,10 +148,12 @@ export function Workspace({ session, onSession, view, onView }: {
   const studentCount = state.rows.filter((r) => r.final !== null).length;
   const shownStudents = search ? rows.filter((r) => r.final !== null).length : studentCount;
   const edited = state.overrides.length;
+  const cover = useOutlineCover(reveal);
   const hiddenCount = (anonymous ? 1 : 0) + (hasEssayText && hideEssay ? 1 : 0);
 
   return (
     <section className="workspace">
+      {cover !== "off" && <div className={`outline-cover${cover === "leaving" ? " leaving" : ""}`}><SummativeSkeleton cover /></div>}
       <div className={`toolbar size-${toolbarSize}`} ref={toolbarRef}>
         <div className="toolbar-group">
           <div className="field">
